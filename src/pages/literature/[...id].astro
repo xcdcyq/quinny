@@ -1,0 +1,76 @@
+---
+import { render } from 'astro:content';
+import Shell from '../../layouts/Shell.astro';
+import Icon from '../../components/Icon.astro';
+import '../../styles/prose.css';
+import { url } from '../../site';
+import { chapters, href, type Chapter } from '../../lib/content';
+export async function getStaticPaths() {
+  const entries = await chapters();
+  return entries.map(c => {
+    const parts = entries.filter(item => item.data.book===c.data.book);
+    const index = parts.indexOf(c);
+    return { params:{id:c.id}, props:{item:c, previous:parts[index-1], next:parts[index+1]} };
+  });
+}
+interface Props {item:Chapter; previous?:Chapter; next?:Chapter}
+const {item,previous,next} = Astro.props;
+const {book, chapter, title, sample, description} = item.data;
+const {Content} = await render(item);
+---
+<Shell title={title+' · '+book} section="literature" description={description}>
+  <div class="wrap reading" data-book={book} data-chapter={item.id}>
+    <nav class="tools" aria-label="阅读设置">
+      <a href={url('literature/')} class="link"><Icon name="list" size={19}/>目录</a>
+      <div>
+        <button id="smaller" aria-label="减小字号">A−</button>
+        <button id="larger" aria-label="增大字号">A+</button>
+        <button id="paper" aria-label="切换阅读主题" title="切换阅读主题"><span></span></button>
+        <button id="immersive" aria-pressed="false" aria-label="沉浸阅读" title="沉浸阅读"><Icon name="expand" size={19}/><Icon name="close" size={19}/></button>
+      </div>
+      <span class="progress" aria-hidden="true"></span>
+    </nav>
+    <header>
+      <div class="meta"><a href={url('literature/')}>{book}</a>{sample && <span>示例小说</span>}</div>
+      <h1>第{chapter}章　{title}</h1>
+      <img src={url('wave.svg')} alt="" width="33" height="25"/>
+    </header>
+    <article class="prose"><Content/></article>
+    <nav class="siblings" aria-label="章节翻页">
+      {previous ? <a rel="prev" href={href(previous)}><span>上一章</span>{previous.data.title}</a> : <a href={url('literature/')}><span>返回目录</span>{book}</a>}
+      {next ? <a rel="next" href={href(next)}><span>下一章</span>{next.data.title}</a> : <a rel="next" href={url('literature/')}><span>返回目录</span>{book}</a>}
+    </nav>
+  </div>
+</Shell>
+<script>
+  import '../../lib/reader';
+</script>
+<style>
+  .reading { max-width:700px }
+  .tools { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; background:var(--paper); border-bottom:1px solid var(--rule); padding:10px 0; z-index:2; color:var(--green) }
+  .tools div { display:flex; gap:6px }
+  .tools button { width:38px; height:38px; font:500 18px/1 var(--latin) }
+  .tools button:hover { background:var(--tint) }
+  .tools button:disabled { opacity:.4 }
+  #paper span { width:17px; height:17px; border:1.5px solid; border-radius:50%; background:linear-gradient(90deg,currentColor 50%,transparent 50%) }
+  .progress { position:absolute; bottom:-1px; height:1px; background:var(--green); left:0; right:0; transform:scaleX(0); transform-origin:left }
+  header { text-align:center; margin:55px 0 42px }
+  .meta { justify-content:center; letter-spacing:.12em }
+  .meta span { color:var(--red) }
+  h1 { font-size:32px; margin:16px 0 22px; letter-spacing:.08em }
+  header img { opacity:.72; margin:auto }
+  :global([data-theme="dark"]) header img { filter:brightness(2.2) saturate(.5) }
+  article { font-size:var(--font-size,19px); line-height:2.12; padding-bottom:40px }
+  article :global(p) { text-indent:2em; margin-bottom:.85em }
+  :global(html[data-theme="sepia"]) { --paper:#efe2c8; --ink:#422f20; --text:#4d3d2b; --rule:#c7b69b; --green:#704e2e; --muted:#725e4b; --tint:#e7d6b8 }
+  :global(.immersive .mast),:global(.immersive .colophon),:global(.immersive) .tools .link,:global(.immersive) .tools button:not(#immersive),#immersive[aria-pressed="false"] :global(.close),#immersive[aria-pressed="true"] :global(.expand) { display:none }
+  :global(.immersive) .tools { padding:0; justify-content:flex-end; border:0; background:none; height:0; top:24px }
+  :global(.immersive) .progress { display:none }
+  :global(.immersive) #immersive { position:fixed; top:7px; right:7px; background:var(--paper); opacity:.8 }
+  :global(.immersive) .reading { padding:1px 0 45px }
+  @media(max-width:650px){
+    header { margin:36px 0 30px }
+    h1 { font-size:clamp(21px,5.8vw,27px) }
+    article { line-height:2 }
+  }
+</style>

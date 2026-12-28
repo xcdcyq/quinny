@@ -1,0 +1,36 @@
+---
+import Shell from '../layouts/Shell.astro';
+import {site, url} from '../site';
+import Icon from '../components/Icon.astro';
+---
+<Shell title="关于" section="about">
+  <article class="wrap narrow">
+    <div class="intro"><h1>关于 <span class="english">About</span></h1></div>
+    <section>
+      <h2>你好，我是 {site.name}。</h2>
+      <p>我在{site.university}读书。{site.intro[1]}</p>
+      <p>我的研究方向涉及海岸工程和流体力学。{site.focus}</p>
+      <a href={url('research/')} class="link">研究方向与笔记 <Icon name="right" size={16}/></a>
+    </section>
+    <section>
+      <h2>书房之外</h2>
+      <p>科研之外，我喜欢{site.hobbies}。</p>
+      <div>
+        <a href={url('literature/')} class="link">文学 <Icon name="right" size={16}/></a>
+        <a href={url('photography/')} class="link">摄影 <Icon name="right" size={16}/></a>
+      </div>
+    </section>
+    {(site.github || site.email) && <section>
+      <h2>联系</h2>
+      {site.email && <a class="link" href={'mailto:'+site.email}>{site.email}</a>}
+      {site.github && <a class="link" href={site.github}>GitHub <Icon name="out" size={15}/></a>}
+    </section>}
+  </article>
+</Shell>
+<style>
+  article { max-width:740px }
+  section { border-top:1px solid var(--rule); padding:36px 0 }
+  h2 { font-size:24px; margin-bottom:20px }
+  p { color:var(--text); line-height:2; font-size:17px; margin:15px 0 }
+  .link { margin-right:24px }
+</style>

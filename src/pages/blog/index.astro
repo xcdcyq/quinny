@@ -1,0 +1,61 @@
+---
+import Shell from '../../layouts/Shell.astro';
+import NoteList from '../../components/NoteList.astro';
+import { notes, date } from '../../lib/content';
+import { site } from '../../site';
+const entries = await notes();
+const categories = [...new Set(entries.map(item => item.data.category))];
+const tags = [...new Set(entries.flatMap(item => item.data.tags))];
+const years = [...new Set(entries.map(item => date(item).slice(0,4)))];
+---
+<Shell title="博客" section="blog">
+  <div class="wrap narrow">
+    <div class="intro">
+      <h1>博客 <span class="english">Journal</span></h1>
+      <p>日常随笔、读书笔记与海岸研究札记。</p>
+    </div>
+    <div class="filters" aria-label="文章筛选">
+      {['全部', ...categories].map((category,i) => <button aria-pressed={i===0} data-filter={i===0 ? '' : category}>{category}</button>)}
+      <select aria-label="按标签筛选">
+        <option value="">所有标签</option>
+        {tags.map(tag => <option value={tag}>{tag}</option>)}
+      </select>
+    </div>
+    {years.map((year,i) => <section class="year">
+      <div class="heading"><h2>{year}</h2>{!i && site.showSamples && <span class="sample-note">含示例文章</span>}</div>
+      <NoteList items={entries.filter(item => date(item).startsWith(year))}/>
+    </section>)}
+    <p id="empty" hidden>这个分类下没有符合的文章，试试其他标签。</p>
+  </div>
+</Shell>
+<script>
+  const buttons = document.querySelectorAll<HTMLButtonElement>('[data-filter]');
+  const select = document.querySelector('select')!;
+  function filter(category: string) {
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.filter===category));
+    let found = false;
+    for (const year of document.querySelectorAll<HTMLElement>('.year')) {
+      for (const item of year.querySelectorAll<HTMLElement>('[data-tags]')) {
+        item.hidden = !!((category && item.dataset.category!==category) || (select.value && !item.dataset.tags?.split('|').includes(select.value)));
+      }
+      year.hidden = !year.querySelector('[data-tags]:not([hidden])');
+      if (!year.hidden) found=true;
+    }
+    document.querySelector<HTMLElement>('#empty')!.hidden=found;
+  }
+  for (const button of buttons) button.onclick = () => filter(button.dataset.filter!);
+  select.onchange = () => filter(document.querySelector<HTMLElement>('[data-filter][aria-pressed="true"]')!.dataset.filter!);
+  const tag = new URLSearchParams(location.search).get('tag');
+  if (tag && [...select.options].some(option => option.value===tag)) select.value = tag;
+  filter('');
+</script>
+<style>
+  .filters { border-block:1px solid var(--rule); display:flex; flex-wrap:wrap; gap:6px 25px; align-items:center; padding:13px 0 }
+  .filters button,select { font:14px/2.2 var(--sans); color:var(--muted) }
+  .filters button[aria-pressed="true"],.filters button:hover { color:var(--green); text-decoration:underline; text-underline-offset:7px; text-decoration-thickness:2px }
+  select { margin-left:auto; border:none; background:var(--paper); cursor:pointer }
+  .year,#empty { margin-top:40px }
+  h2 { font:500 33px/1.3 var(--latin); color:var(--green) }
+  .heading { margin-bottom:10px }
+  @media(max-width:650px){ .filters { gap:6px 18px } .year { margin-top:24px } }
+</style>

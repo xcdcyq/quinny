@@ -1,0 +1,70 @@
+---
+import { Image } from 'astro:assets';
+import Shell from '../layouts/Shell.astro';
+import Icon from '../components/Icon.astro';
+import {site} from '../site';
+import {pictures} from '../lib/pictures';
+---
+<Shell title="摄影" section="photography">
+  <div class="wrap">
+    <div class="intro">
+      <h1>摄影 <span class="english">Photography</span></h1>
+      {site.showSamples && <p>标有“示例”的图像由 AI 生成，仅用于展示画廊排版。</p>}
+    </div>
+    <div class="gallery">
+      {Object.values(pictures).filter(p => !p.sample || site.showSamples).map(({src,alt,title,album,sample}) => <figure>
+        <button aria-label={'放大查看'+title}>
+          <Image src={src} alt={alt} widths={[480,800,1200,1536]} sizes="(max-width: 720px) 90vw, 33vw"/>
+        </button>
+        <figcaption>{title}<span>{album}{sample && ' · 示例'}</span></figcaption>
+      </figure>)}
+    </div>
+  </div>
+  <dialog id="viewer" aria-label="大图浏览">
+    <img alt=""/>
+    <div>
+      <button aria-label="上一张"><Icon name="left"/></button>
+      <span></span>
+      <button aria-label="下一张"><Icon name="right"/></button>
+      <button aria-label="关闭大图"><Icon name="close"/></button>
+    </div>
+  </dialog>
+</Shell>
+<script>
+  const viewer=document.querySelector<HTMLDialogElement>('#viewer')!;
+  const photo=viewer.querySelector('img')!;
+  const buttons=viewer.querySelectorAll('button');
+  const items=[...document.querySelectorAll<HTMLButtonElement>('.gallery button')];
+  let current=0;
+  function show(index:number){
+    current=(index+items.length)%items.length;
+    const image=items[current].querySelector('img')!;
+    photo.sizes='95vw';
+    photo.srcset=image.srcset;
+    photo.src=image.src;
+    photo.alt=image.alt;
+    viewer.querySelector('span')!.textContent=(current+1)+' / '+items.length+' · '+photo.alt;
+    if(!viewer.open) viewer.showModal();
+  }
+  items.forEach((button,index)=>button.onclick=()=>show(index));
+  buttons[0].onclick=()=>show(current-1);
+  buttons[1].onclick=()=>show(current+1);
+  buttons[2].onclick=()=>viewer.close();
+  viewer.onkeydown=event=>{
+    if(event.key==='ArrowRight') show(current+1);
+    if(event.key==='ArrowLeft') show(current-1);
+  };
+  viewer.onclick=event=>{if(event.target===viewer)viewer.close()};
+</script>
+<style>
+  .gallery { display:grid; grid-template-columns:repeat(3,1fr); gap:28px }
+  figure button { display:block; cursor:zoom-in; width:100% }
+  figcaption { display:flex; justify-content:space-between; margin-top:14px; align-items:baseline }
+  figcaption span { font:13px/1.6 var(--sans); color:var(--muted) }
+  #viewer { width:fit-content; max-width:96vw; max-height:96dvh; border:0; background:transparent; color:white }
+  #viewer img { max-height:82dvh; max-width:96vw; width:auto; object-fit:contain; margin:auto }
+  #viewer div { display:flex; justify-content:center; align-items:center; gap:6px; font-size:14px; margin-top:10px }
+  #viewer button { width:40px; height:40px }
+  #viewer button:hover { color:#c3dece }
+  @media(max-width:720px) { .gallery { grid-template-columns:1fr } }
+</style>

@@ -1,0 +1,67 @@
+---
+import { Image } from 'astro:assets';
+import coast from '../../assets/coast.png';
+import Shell from '../../layouts/Shell.astro';
+import Icon from '../../components/Icon.astro';
+import { chapters, href, minutes } from '../../lib/content';
+const entries = await chapters();
+const books = [...new Set(entries.map(c => c.data.book))];
+---
+<Shell title="文学" section="literature">
+  <div class="wrap narrow">
+    <div class="intro"><h1>文学 <span class="english">Literature</span></h1></div>
+    {books.map(book => {
+      const parts = entries.filter(c => c.data.book===book);
+      return <section data-book={book}>
+        <div class="cover" aria-hidden="true">
+          <span>{book}</span>
+          <Image src={coast} width={960} alt=""/>
+        </div>
+        <div>
+          <div class="meta"><span>{parts[0].data.sample ? '小说 · 原型试读样稿' : '小说'}</span><span>共 {parts.length} 章</span></div>
+          <h2>{book}</h2>
+          <p>{parts[0].data.description}</p>
+          <a class="link resume" href={href(parts[0])}><span>开始阅读</span><Icon name="right" size={18}/></a>
+          <h3>章节目录</h3>
+          {parts.map(c => <a class="chapter" href={href(c)} data-id={c.id}>
+            <span>第{c.data.chapter}章</span>{c.data.title}<small>{minutes(c)} 分钟</small>
+          </a>)}
+        </div>
+      </section>
+    })}
+  </div>
+</Shell>
+<script>
+  for (const book of document.querySelectorAll<HTMLElement>('[data-book]')) {
+    try {
+      const last = localStorage.getItem('book.'+book.dataset.book);
+      const entry = [...book.querySelectorAll<HTMLAnchorElement>('.chapter')].find(a => a.dataset.id===last);
+      if (entry) {
+        const link = book.querySelector<HTMLAnchorElement>('.resume')!;
+        link.href = entry.href;
+        link.querySelector('span')!.textContent='继续阅读 · '+entry.querySelector('span')!.textContent;
+      }
+    } catch {}
+  }
+</script>
+<style>
+  section { display:grid; grid-template-columns:30% 1fr; gap:8%; padding:38px 0; border-top:1px solid var(--rule) }
+  .cover { background:#18423e; color:#eee9ce; position:relative; overflow:hidden; aspect-ratio:2/3; border-left:5px double #b2c0a94d }
+  .cover img { position:absolute; bottom:4%; max-width:none; width:200%; right:-13%; mix-blend-mode:screen; filter:grayscale(1) brightness(1.1) invert(1) sepia(.45); opacity:.9 }
+  .cover span { position:absolute; top:15%; left:50%; transform:translateX(-50%); writing-mode:vertical-rl; font:600 clamp(17px,2.2vw,28px)/1.6 var(--serif); letter-spacing:.35em; border-inline:1px solid; padding-top:.35em }
+  h2 { margin:12px 0; font-size:32px; letter-spacing:.08em }
+  p { color:var(--text) }
+  .resume { margin:20px 0 34px; font:600 16px/1.8 var(--serif) }
+  h3 { font-size:17px; padding-bottom:12px; border-bottom:1px solid var(--rule) }
+  .chapter { display:flex; align-items:center; padding:14px 0; border-bottom:1px solid var(--faint) }
+  .chapter span,small { color:var(--muted); font:13px/1.6 var(--sans); margin-right:18px }
+  small { margin:0 0 0 auto }
+  @media(max-width:650px){
+    section { display:block; padding:24px 0 }
+    .cover { float:right; width:29%; margin:0 0 16px 18px }
+    .cover span { font-size:clamp(11px,3.1vw,18px) }
+    h2 { font-size:25px }
+    p { font-size:15px }
+    h3 { clear:both }
+  }
+</style>

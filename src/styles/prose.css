@@ -1,0 +1,26 @@
+.prose { font-size:18px; line-height:2.06; overflow-wrap:anywhere; color:var(--text); letter-spacing:.022em; line-break:strict }
+.prose p { margin:0 0 1.36em; text-align:justify }
+.prose h2,.prose h3 { color:var(--ink); margin:1.9em 0 .9em }
+.prose h2 { font-size:1.4em }
+.prose h3 { font-size:1.15em }
+.prose a { color:var(--green); text-decoration:underline; text-underline-offset:5px }
+.prose blockquote { margin:2em 0; border-left:2px solid var(--green); padding-left:1.5em; font-size:.96em; color:var(--green) }
+.prose table { font-size:16px; border-collapse:collapse; width:100%; margin:1.6em 0 }
+.prose th,.prose td { padding:.5em .8em; border-bottom:1px solid var(--rule) }
+.prose th { background:var(--tint) }
+.prose pre { padding:1.4em; margin:1.6em 0; border:1px solid var(--rule); overflow-x:auto; line-height:1.75; font-size:14px; letter-spacing:0 }
+.prose code { font-family:"JetBrains Mono",Consolas,monospace }
+.prose :not(pre)>code { font-size:.88em; background:var(--tint) }
+[data-theme="dark"] .astro-code,[data-theme="dark"] .astro-code span { color:var(--shiki-dark)!important; background-color:var(--shiki-dark-bg)!important }
+.prose .katex-display { overflow-x:auto; overflow-y:hidden; padding:.8em 0; margin:1em 0 }
+.prose .katex { letter-spacing:0; font-size:1.12em }
+.siblings { display:flex; justify-content:space-between; gap:20px; border-top:1px solid var(--rule); padding-top:24px; font-size:16px }
+.siblings a { max-width:47% }
+.siblings [rel="next"] { margin-left:auto; text-align:right }
+.siblings span { display:block; font:13px/2 var(--sans); color:var(--muted); margin-bottom:4px }
+@media(max-width:650px) {
+  .prose { font-size:17px; line-height:1.98 }
+  .prose table { font-size:13px }
+  .prose td,.prose th { padding:.45em .25em }
+  .siblings { font-size:14px }
+}
