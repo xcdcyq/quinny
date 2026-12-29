@@ -1,5 +1,5 @@
 ---
-import {date, href, minutes, type Note} from '../lib/content';
+import {date, href, type Note} from '../lib/content';
 interface Props { items: Note[]; summary?: boolean }
 const {items, summary=true} = Astro.props;
 ---
@@ -12,7 +12,6 @@ const {items, summary=true} = Astro.props;
         <div class="meta">
           <time datetime={date(item)}>{date(item).replaceAll('-', '.')}</time>
           <span class="category">{item.data.category}</span>
-          <span>{minutes(item)} 分钟阅读</span>
         </div>
       </a>
     </article>

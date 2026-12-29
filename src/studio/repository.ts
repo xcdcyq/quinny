@@ -1,17 +1,20 @@
 import type { Profile } from '../site';
 
 export const repo = 'xcdcyq/quinny';
+export const privateRepo='xcdcyq/quinny-private';
+const privateRepoId=1516561986;
 const ownerId = 165023332;
 export const settings = 'src/profile.json';
 export const localhost = ['127.0.0.1','localhost','[::1]'].includes(location.hostname);
 export const official = location.origin==='https://xcdcyq.github.io' && location.pathname.startsWith('/quinny/admin/');
 export const mediaPath = (name: string) => 'public/media/'+name+'.webp';
 export const notePath = (key:string) => 'src/content/'+key+'.md';
-export type Change = { path:string; value: string; binary?:boolean };
+export type Change = { path:string; value:string; binary?:boolean; remove?:false } | { path:string; remove:true; binary?:never; value?:never };
 export interface Snapshot { revision:string; files:Record<string,string> }
 export interface Repository {
   open():Promise<Snapshot>;
   read(path:string):Promise<string>;
+  binary?(path:string):Promise<string>;
   save(changes:Change[], message:string):Promise<Snapshot>;
   close():void;
 }
@@ -51,10 +54,11 @@ export function localCopy():Repository {
   };
 }
 
-export function github(token:string):Repository {
+export function github(token:string,vault=false):Repository {
+  const name=vault?privateRepo:repo;
   let state:Snapshot;
   let tree:string;
-  const root = '/repos/'+repo;
+  const root = '/repos/'+name;
   async function request(path:string, method='GET', data?:object) {
     if(!official || !token) throw new Error('此处不能连接发布账号。');
     const answer=await fetch('https://api.github.com'+path,{
@@ -65,12 +69,28 @@ export function github(token:string):Repository {
     if(!answer.ok){
       if(answer.status===401) throw new Error(expired);
       if(answer.status===409 || answer.status===422) throw new Error(conflict);
-      if(answer.status===403 || answer.status===404) throw new Error('无法访问仓库。请检查专用令牌是否授权了 quinny 仓库的 Contents 读写权限。');
+      if(answer.status===403 || answer.status===404) throw new Error('无法访问 '+name+'，请检查令牌的 Contents 读写权限。');
       throw new Error('GitHub 暂时没有完成请求，请检查仓库和网络后再试。');
     }
     return answer.json();
   }
   const head=()=>request(root+'/git/ref/heads/main').then(r=>r.object.sha as string);
+  async function checkRepository(){
+    const info=await request(root);
+    if(info.owner.id!==ownerId || info.full_name!==name || !info.permissions?.push || info.archived || info.default_branch!=='main') {
+      throw new Error('站点仓库或写入权限不匹配。');
+    }
+    if(vault && (info.id!==privateRepoId || info.private!==true || info.has_pages!==false)){
+      throw new Error('无法确认私有仓库身份或可见性，已停止操作。');
+    }
+  }
+  async function binary(path:string){
+    const sha=state.files[path];
+    if(!sha)throw new Error('文件不存在，请重新打开。');
+    const blob=await request(root+'/git/blobs/'+sha);
+    if(blob.encoding!=='base64')throw new Error('无法读取该文件。');
+    return blob.content.replace(/\s/g,'') as string;
+  }
   async function snapshot() {
     const revision=await head();
     const commit=await request(root+'/git/commits/'+revision);
@@ -85,26 +105,27 @@ export function github(token:string):Repository {
     async open(){
       const identity=await request('/user');
       if(identity.id!==ownerId || identity.login!==repo.split('/')[0]) throw new Error('这个账号不是本站站主。');
-      const info=await request(root);
-      if(info.owner.id!==ownerId || info.full_name!==repo || !info.permissions?.push || info.archived || info.default_branch!=='main') {
-        throw new Error('站点仓库或写入权限不匹配。');
-      }
+      await checkRepository();
       return snapshot();
     },
+    binary,
     async read(path) {
-      const sha=state.files[path];
-      if(!sha) throw new Error('文件不存在，请重新打开。');
-      const blob=await request(root+'/git/blobs/'+sha);
-      if(blob.encoding!=='base64') throw new Error('无法读取该文件。');
-      return new TextDecoder().decode(Uint8Array.from(atob(blob.content), c=>c.charCodeAt(0)));
+      return new TextDecoder().decode(Uint8Array.from(atob(await binary(path)), c=>c.charCodeAt(0)));
     },
     async save(changes,message) {
-      if(!changes.length || changes.some(c=>c.binary ?
+      if(vault)await checkRepository();
+      if(!changes.length || changes.some(c=>c.remove ?
+        !isEntry(c.path) || !state.files[c.path] : c.binary ?
         ![mediaPath('avatar'),mediaPath('cover')].includes(c.path) && !/^public\/media\/inline-[a-f0-9-]{36}\.webp$/.test(c.path) && !/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(c.path) : c.path!==settings && !isEntry(c.path))) throw new Error('不支持的文件。');
       if(await head()!==state.revision) throw new Error(conflict);
       const files={...state.files};
       const items=[];
       for(const change of changes) {
+        if(change.remove){
+          items.push({path:change.path,mode:'100644',type:'blob',sha:null});
+          delete files[change.path];
+          continue;
+        }
         const {sha}=await request(root+'/git/blobs','POST',{content:change.value,encoding:change.binary?'base64':'utf-8'});
         items.push({path:change.path,mode:'100644',type:'blob',sha});
         files[change.path]=sha;

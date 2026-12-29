@@ -6,7 +6,7 @@ import Shell from '../layouts/Shell.astro';
 import NoteList from '../components/NoteList.astro';
 import Icon from '../components/Icon.astro';
 import {site, url} from '../site';
-import {href, notes, minutes} from '../lib/content';
+import {href, notes} from '../lib/content';
 import {pictures} from '../lib/pictures';
 
 const entries = await notes();
@@ -38,7 +38,7 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
               {item.data.image && pictures[item.data.image] && <Image src={pictures[item.data.image].src} width={250} alt="" quality={88} />}
               <div>
                 <h3>{item.data.title}</h3>
-                <div class="meta"><span class="category">{item.data.category}</span><span>{minutes(item)} 分钟阅读</span></div>
+                <div class="meta"><span class="category">{item.data.category}</span></div>
               </div>
             </a>
           ))}

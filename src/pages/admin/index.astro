@@ -68,12 +68,12 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
           <div id="online-info" hidden>
             <label for="credential">GitHub 专用令牌</label>
             <input type="password" id="credential" placeholder="github_pat_…" autocomplete="off" spellcheck="false" autocapitalize="none"/>
-            <p>仅限 xcdcyq 登录。令牌只在当前页面使用，刷新或退出即清除。</p>
+            <p>仅限 xcdcyq 登录。令牌只在当前页面使用。管理私密文章需同时授权 quinny 和 quinny-private。</p>
           </div>
           <button class="primary" id="sign" disabled><span>登录</span><Icon name="right" size={19}/></button>
           <details id="instructions" hidden>
             <summary>如何准备专用令牌？</summary>
-            <p>在 GitHub 新建短期 Fine-grained token。仅选 xcdcyq/quinny 仓库，授予 Contents 读写权限。不要使用账号密码或经典令牌。</p>
+            <p>在 GitHub 新建短期 Fine-grained token。选择 xcdcyq 的 quinny 和 quinny-private 两个仓库，授予 Contents 读写权限。不要使用账号密码或经典令牌。</p>
             <a class="link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">前往 GitHub 设置 <Icon name="out" size={15}/></a>
           </details>
           <noscript>请启用 JavaScript 后使用站主书房。</noscript>
@@ -160,6 +160,10 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
             </select>
             <input type="search" id="filter" placeholder="按标题或文件名查找" aria-label="查找文章"/>
           </div>
+          <select id="visibility-filter" aria-label="按可见性筛选" hidden>
+            <option value="">全部可见性</option><option value="public">公开</option><option value="private">仅自己可见</option>
+          </select>
+          <p class="hint" id="vault-status"></p>
           <div id="entries"></div>
         </section>
         <form id="editor" hidden>
@@ -216,6 +220,13 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
                 <label>作品名<input id="book" /></label>
                 <label>章节序号<input id="chapter" type="number" min="1" step="1"/></label>
               </div>
+              <label id="visibility-line">文章可见性
+                <select id="visibility">
+                  <option value="public">公开</option>
+                  <option value="private" id="private-option" disabled>仅自己可见</option>
+                </select>
+              </label>
+              <p class="hint" id="visibility-hint"></p>
               <label class="toggle" id="pin-line"><input type="checkbox" id="pinned"/>置顶到首页和博客列表</label>
               <label class="toggle" id="sample-line"><input type="checkbox" id="sample"/>保留示例标记</label>
             </div>
@@ -227,11 +238,13 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
               <div id="rendered" class="prose"></div>
             </div>
           </div>
-          <div class="bottom-actions"><button class="primary save"><span>保存文章</span></button></div>
+          <div class="bottom-actions">
+            <button id="remove-entry" hidden type="button">删除文章</button>
+            <button class="primary save"><span>保存文章</span></button></div>
         </form>
       </div>
     </main>
-    <dialog id="confirm">
+    <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-copy">
       <h2 id="confirm-title"></h2><p id="confirm-copy"></p>
       <form method="dialog"><button class="secondary" value="no">取消</button><button class="primary" id="accept" value="yes">确认</button></form>
     </dialog>

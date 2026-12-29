@@ -22,7 +22,3 @@ export async function chapters(): Promise<Chapter[]> {
 
 export const href = (entry: Entry) => url(entry.collection + '/' + entry.id + '/');
 export const date = (entry: Entry) => entry.data.date.toISOString().slice(0, 10);
-export function minutes(entry: Entry) {
-  const words = entry.body?.match(/[\p{Script=Han}]|[a-zA-Z0-9]+/gu);
-  return Math.max(1, Math.ceil((words?.length || 0) / 350));
-}

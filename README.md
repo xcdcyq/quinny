@@ -26,10 +26,19 @@
 
 此版本部署后，在站点右上角点人像图标或页脚“站主管理”。仅在确认浏览器地址是 `https://xcdcyq.github.io/quinny/admin/` 时输入令牌。本地预览不需要它。
 
-1. 在 [GitHub 专用令牌设置](https://github.com/settings/personal-access-tokens/new) 创建短期 Fine-grained token。资源所有者选 xcdcyq，仓库使用 **Only select repositories**，仅选 **quinny**，仓库权限选 **Contents → Read and write**。请勿添加其他仓库或管理权限。[GitHub 官方说明](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+1. 在 [GitHub 专用令牌设置](https://github.com/settings/personal-access-tokens/new) 创建短期 Fine-grained token。资源所有者选 xcdcyq，仓库使用 **Only select repositories**，选择 **quinny** 和 **quinny-private**。如果以前只授权了公开仓库，可在原令牌设置中添加私有仓库。仓库权限选 **Contents → Read and write**。请勿添加其他仓库或管理权限。[GitHub 官方说明](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 2. 在正式站点的登录框输入专用令牌。网页核对账号编号和仓库信息，操作权限由 GitHub 验证。令牌只在当前页面内存使用，刷新或退出后需重新登录。不要把令牌放入文章、仓库、网址或聊天记录。
 3. **保存并发布** 会提交到公开的 main 分支并触发 GitHub Actions。提交后请查看构建状态，构建成功才会更新访问页面。图片会重新编码为 WebP。更换头像或恢复背景不会抹去旧版文件的 Git 历史。
 4. 如果出现版本冲突，先下载文稿、记下设置，再刷新重新登录，核对最新版本。未完成或私人的文章请只保存在本机。需要撤销令牌时，前往 [GitHub 设置](https://github.com/settings/personal-access-tokens)。
+
+## 文章可见性和删除
+
+正式站登录后，进入「文章管理」。列表可以按「公开」和「仅自己可见」筛选。若只授权了公开仓库，页面会提示私有仓库未连接。私密文章只能在已连接的正式站书房管理，本地体验不会登录私有仓库。
+
+- **新建私密文章**。在编辑页选择「仅自己可见」，再点击「保存私密文章」。正文和本次上传的插图或 PDF 写入私有仓库 `xcdcyq/quinny-private`。公开站点构建、站内搜索和 RSS 都不读取这个仓库。请保持该仓库私有，不开启 Pages，不添加协作者。
+- **修改可见性**。保存时先写入目标仓库，再移除原仓库中的文章。若提示目标同名，不会覆盖。若第二步中断，请刷新并核对两个副本，确认新副本可读后再删除旧副本。公开页面随 GitHub Actions 成功部署后更新。转为公开时，正文、文中引用的上传附件及标题都会公开。
+- **删除文章**。在编辑页底部点「删除文章」，核对标题和所在仓库，确认后删除 Markdown 文件。建议先点「下载文稿」另存一份。
+- **公开历史**。转为私密或删除不能撤回公开过的内容。仓库历史、已有图片和 PDF 仍会保留，外部缓存也可能留有副本。敏感内容从第一版就应选「仅自己可见」。
 
 ## 在网页上发布一篇博客
 
@@ -56,6 +65,10 @@ tags: [海岸, 生活]
 ```
 
 文章按日期从新到旧排列。至少两个二级标题会生成文章目录。需要在首页精选栏显示时，在头部增添 `featured: 4` 等正整数，数字越小越靠前。文章发布后保留原文件名可以保持链接不变。
+
+## 公式排版
+
+行内用单个美元符号包围公式，独立公式用两行 `$$` 包围。使用 `\boxed{...}` 加框，也兼容 `\box{...}`。长公式在手机上可左右滑动。升级 KaTeX 时，确保编辑器、页面样式和 rehype-katex 使用同一版本。
 
 ## 修改已有内容
 

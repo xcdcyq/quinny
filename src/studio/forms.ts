@@ -1,9 +1,30 @@
 import { url, type Profile } from '../site';
 import { mediaPath, settings, type Change } from './repository';
 import { parse, stringify } from 'yaml';
-import { marked } from 'marked';
+import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
 import renderMath from 'katex/contrib/auto-render';
+
+// Protect TeX from Markdown backslash escapes and emphasis before rendering math.
+const marked=new Marked({extensions:[
+  {name:'displayMath',level:'block',start:src=>src.indexOf('$$'),
+    tokenizer(src){
+      const raw=/^\$\$[\s\S]+?\$\$(?=\s*(?:\n|$))/.exec(src)?.[0];
+      if(raw)return {type:'displayMath',raw};
+    },
+    renderer:token=>'<p>'+escapeTex(token.raw)+'</p>',
+  },
+  {name:'inlineMath',level:'inline',start:src=>src.indexOf('$'),
+    tokenizer(src){
+      const raw=/^\$(?!\$)(?:\\.|[^$\\\n])+\$/.exec(src)?.[0];
+      if(raw)return {type:'inlineMath',raw};
+    },
+    renderer:token=>escapeTex(token.raw),
+  }
+]});
+function escapeTex(raw:string){
+  return raw.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+}
 
 export const el = <T extends HTMLElement=HTMLElement>(id:string) => document.getElementById(id) as T;
 export const input = (id:string) => el<HTMLInputElement>(id);
@@ -145,6 +166,7 @@ export type Title = {key:string;title:string;day:string;sample:boolean;category?
 type Metadata=Record<string,unknown>;
 let metadata:Metadata={};
 let originalKey='';
+let savedImages=new Map<string,string>();
 const pendingImages = new Map<string,string>();
 const categories:Record<string,string>={study:'学习笔记',reading:'读书笔记',journal:'文献学习日志',research:'论文'};
 export function editorKind(collection:string,category:unknown){
@@ -198,7 +220,8 @@ export function bindInlineImages(){
   };
 }
 
-export function fillEditor(key:string,raw:string,kind='blog'){
+export function fillEditor(key:string,raw:string,kind='blog',images=new Map<string,string>()){
+  savedImages=images;
   originalKey=key;
   const match=raw.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/);
   if(key&&!match)throw Error('无法识别文章头部，保留原文件。');
@@ -323,11 +346,11 @@ export function renderPreview(){
   if(!fragment){target.replaceChildren();return}
   for(const image of fragment.querySelectorAll('img')){
     const path=image.getAttribute('src')||'';
-    if(/^\/media\/[\w-]+\.(png|jpe?g|webp)$/i.test(path))image.src=pendingImages.get(path)??url(path);
+    if(/^\/media\/[\w-]+\.(png|jpe?g|webp)$/i.test(path))image.src=pendingImages.get(path)??savedImages.get(path)??url(path);
     else image.remove();
   }
   target.replaceChildren(fragment);
-  renderMath(target,{throwOnError:false,delimiters:[
+  renderMath(target,{throwOnError:false,macros:{'\\box':'\\boxed'},delimiters:[
     {left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}
   ]});
 }

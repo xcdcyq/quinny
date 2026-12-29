@@ -3,7 +3,7 @@ import { Image } from 'astro:assets';
 import coast from '../../assets/coast.png';
 import Shell from '../../layouts/Shell.astro';
 import Icon from '../../components/Icon.astro';
-import { chapters, href, minutes } from '../../lib/content';
+import { chapters, href } from '../../lib/content';
 const entries = await chapters();
 const books = [...new Set(entries.map(c => c.data.book))];
 ---
@@ -24,7 +24,7 @@ const books = [...new Set(entries.map(c => c.data.book))];
           <a class="link resume" href={href(parts[0])}><span>开始阅读</span><Icon name="right" size={18}/></a>
           <h3>章节目录</h3>
           {parts.map(c => <a class="chapter" href={href(c)} data-id={c.id}>
-            <span>第{c.data.chapter}章</span>{c.data.title}<small>{minutes(c)} 分钟</small>
+            <span>第{c.data.chapter}章</span>{c.data.title}
           </a>)}
         </div>
       </section>
@@ -54,8 +54,7 @@ const books = [...new Set(entries.map(c => c.data.book))];
   .resume { margin:20px 0 34px; font:600 16px/1.8 var(--serif) }
   h3 { font-size:17px; padding-bottom:12px; border-bottom:1px solid var(--rule) }
   .chapter { display:flex; align-items:center; padding:14px 0; border-bottom:1px solid var(--faint) }
-  .chapter span,small { color:var(--muted); font:13px/1.6 var(--sans); margin-right:18px }
-  small { margin:0 0 0 auto }
+  .chapter span { color:var(--muted); font:13px/1.6 var(--sans); margin-right:18px }
   @media(max-width:650px){
     section { display:block; padding:24px 0 }
     .cover { float:right; width:29%; margin:0 0 16px 18px }

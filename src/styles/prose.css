@@ -16,6 +16,13 @@
 .prose h4 { margin:1.6em 0 .6em }
 .prose .katex-display { overflow-x:auto; overflow-y:hidden; padding:.8em 0; margin:1em 0 }
 .prose .katex { letter-spacing:0; font-size:1.12em }
+.prose .katex-display > .katex { width:max-content; min-width:100% }
+.prose .katex-display > .katex > .katex-html:has(> .tag) { display:flex; align-items:baseline; justify-content:center }
+.prose .katex-display > .katex > .katex-html:has(> .tag)::before { content:""; margin-right:auto }
+.prose .katex-display > .katex > .katex-html > .tag { position:static; padding-left:1.3em; margin-left:auto; color:var(--muted) }
+@media(max-width:650px) {
+  .prose .katex-display > .katex { font-size:.98em }
+}
 .siblings { display:flex; justify-content:space-between; gap:20px; border-top:1px solid var(--rule); padding-top:24px; font-size:16px }
 .siblings a { max-width:47% }
 .siblings [rel="next"] { margin-left:auto; text-align:right }

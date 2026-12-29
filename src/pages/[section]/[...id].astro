@@ -7,7 +7,7 @@ import '../../styles/prose.css';
 import Shell from '../../layouts/Shell.astro';
 import Icon from '../../components/Icon.astro';
 import { url } from '../../site';
-import {date, href, minutes, notes, type Note} from '../../lib/content';
+import {date, href, notes, type Note} from '../../lib/content';
 import { pictures } from '../../lib/pictures';
 import PdfReader from '../../components/PdfReader.astro';
 
@@ -40,7 +40,7 @@ const label = ['文献学习日志','读书笔记'].includes(category)?category:
         <h1>{title}</h1>
         <div class="meta">
           <time datetime={date(item)}>{date(item).replaceAll('-','.')}</time>
-          <span class="category">{category}</span>{!paper && <span>{minutes(item)} 分钟阅读</span>}
+          <span class="category">{category}</span>
           {sample && <span class="sample">{paper?'演示排版 · 非真实论文':'示例文章'}</span>}
         </div>
         {paper && <section class="abstract">

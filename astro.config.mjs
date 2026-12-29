@@ -39,7 +39,7 @@ export default defineConfig({
   markdown: {
     processor: unified({
       remarkPlugins: [remarkMath],
-      rehypePlugins: [[rehypeSanitize, schema], mediaPaths, rehypeKatex],
+      rehypePlugins: [[rehypeSanitize, schema], mediaPaths, [rehypeKatex, { macros: { '\\box': '\\boxed' } }]],
     }),
     shikiConfig: { themes: { light: 'github-light', dark: 'github-dark' } },
   },

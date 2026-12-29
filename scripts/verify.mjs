@@ -62,6 +62,18 @@ try {
         return document.documentElement.scrollWidth - innerWidth;
       });
       assert(overflow<=1,slug+' overflows by '+overflow+'px at '+width);
+      if(slug==='blog/water-wave-mechanics/'){
+        const metrics=await page.evaluate(()=>{
+          const boxes=[...document.querySelectorAll('.prose .fbox')];
+          const tags=[...document.querySelectorAll('.prose .katex-display .katex-html > .tag')];
+          return {
+            boxes:boxes.filter(e=>e.offsetWidth>40&&parseFloat(getComputedStyle(e).borderWidth)>0).length,
+            overlapping:tags.filter(t=>t.previousElementSibling?.getBoundingClientRect().right>t.getBoundingClientRect().left+1).length,
+            errors:document.querySelectorAll('.prose .katex-error').length
+          };
+        });
+        assert.deepEqual(metrics,{boxes:9,overlapping:0,errors:0},'Water Wave formulas at '+width+'px '+JSON.stringify(metrics));
+      }
       if (!slug) {
         const valid=await page.evaluate(()=>{
           const portrait=document.querySelector('.author .portrait');

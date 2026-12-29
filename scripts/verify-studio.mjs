@@ -6,6 +6,7 @@ import {extname} from 'node:path';
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'});
 const base='https://xcdcyq.github.io/quinny/';
 const contents={
+  'src/content/blog/water-wave-mechanics.md':await readFile('src/content/blog/water-wave-mechanics.md','utf8'),
   'src/profile.json':await readFile('src/profile.json','utf8'),
   'src/content/blog/tide-line.md':await readFile('src/content/blog/tide-line.md','utf8'),
   'src/content/blog/arrival.md':await readFile('src/content/blog/arrival.md','utf8'),
@@ -18,10 +19,14 @@ let committed=0;
 const encoded=[];
 const writes=[];
 const errors=[];
+const blobs=new Map();
+const vault={revision:'private-before',writes:[],encoded:[],safe:true};
 const marker='github_pat_'+'simulated-only';
 
 async function mockApi(url,req,route){
-  const relative=url.pathname.replace('/repos/xcdcyq/quinny','');
+  const privateStore=url.pathname.startsWith('/repos/xcdcyq/quinny-private');
+  const relative=url.pathname.replace('/repos/xcdcyq/quinny'+(privateStore?'-private':''),'');
+  const store=privateStore?vault:{revision,writes,encoded};
   const body=req.postDataJSON();
   const headers={'access-control-allow-origin':new URL(base).origin,'access-control-allow-headers':'authorization, content-type','access-control-allow-methods':'GET, POST, PATCH, OPTIONS'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
@@ -29,29 +34,41 @@ async function mockApi(url,req,route){
   const reply=json=>route.fulfill({headers,json});
   if(req.method()==='GET'){
     if(relative==='/user')return reply({id:owner?165023332:1,login:owner?'xcdcyq':'visitor'});
+    if(privateStore&&relative==='')return reply({id:1516561986,full_name:'xcdcyq/quinny-private',private:vault.safe,has_pages:false,owner:{id:165023332},permissions:{push:true},default_branch:'main'});
     if(relative==='')return reply({full_name:'xcdcyq/quinny',owner:{id:165023332},permissions:{push:true},default_branch:'main'});
-    if(relative==='/git/ref/heads/main')return reply({object:{sha:revision}});
-    if(relative==='/git/commits/'+revision)return reply({tree:{sha:'current'}});
-    if(relative==='/git/trees/current')return reply({tree:Object.keys(contents).map((path,i)=>({path,type:'blob',sha:'item'+i}))});
+    if(relative==='/git/ref/heads/main')return reply({object:{sha:store.revision}});
+    if(relative==='/git/commits/'+store.revision)return reply({tree:{sha:'current'}});
+    if(relative==='/git/trees/current')return reply({tree:Object.keys(privateStore?{}:contents).map((path,i)=>({path,type:'blob',sha:'item'+i}))});
+    if(relative.startsWith('/git/blobs/blob')){
+      const blob=blobs.get(relative.split('/').at(-1));
+      return reply({encoding:'base64',content:blob.encoding==='base64'?blob.content:Buffer.from(blob.content).toString('base64')});
+    }
     if(relative.startsWith('/git/blobs/item')){
       const key=Number(relative.split('item')[1]);
       return reply({encoding:'base64',content:Buffer.from(Object.values(contents)[key]).toString('base64')});
     }
   }
   if(req.method()==='POST'){
-    if(relative==='/git/blobs'){encoded.push(body);return reply({sha:'blob'+encoded.length})}
+    if(relative==='/git/blobs'){
+      store.encoded.push(body);
+      const match=[...blobs].find(([,b])=>b.content===body.content && b.encoding===body.encoding);
+      const sha=match?.[0]||'blob'+(blobs.size+1);
+      blobs.set(sha,body);
+      return reply({sha});
+    }
     if(relative==='/git/trees'){
       assert(body.base_tree);
-      writes.push(body.tree);
-      return reply({sha:'tree'+writes.length});
+      store.writes.push(body.tree);
+      return reply({sha:'tree'+store.writes.length});
     }
     if(relative==='/git/commits'){
-      assert.deepEqual(body.parents,[revision]);
-      return reply({sha:'update'+writes.length});
+      assert.deepEqual(body.parents,[store.revision]);
+      return reply({sha:'update'+store.writes.length});
     }
   }
   if(req.method()==='PATCH'&&relative==='/git/refs/heads/main'){
     assert.equal(body.force,false);
+    if(privateStore){vault.revision=body.sha;return reply({})}
     revision=body.sha;
     committed++;
     return reply({});
@@ -70,6 +87,11 @@ try {
       assert(req.url().startsWith(base));
       assert(!req.headers().authorization);
       const file=url.pathname.slice('/quinny/'.length)+(url.pathname.endsWith('/')?'index.html':'');
+      if(file.startsWith('media/inline-')){
+        const image=writes.flat().find(item=>item.path==='public/'+file);
+        assert(image,'No private uploads should be requested from the public site');
+        return await route.fulfill({body:Buffer.from(blobs.get(image.sha).content,'base64'),contentType:'image/webp'});
+      }
       const bytes=await readFile('dist/'+file);
       return await route.fulfill({body:bytes,contentType:types[extname(file)]});
     } catch(e){ errors.push(String(e));await route.abort() }
@@ -142,6 +164,11 @@ try {
   assert.equal(await page.inputValue('#category'),'学习笔记');
   await page.click('#back');
   await page.selectOption('#category-filter','');
+  await page.click('[data-key="blog/water-wave-mechanics"]');
+  await page.waitForSelector('#rendered .fbox',{timeout:25000});
+  assert.equal(await page.locator('#rendered .fbox').count(),9);
+  assert.equal(await page.locator('#rendered .katex-error').count(),0);
+  await page.click('#back');
   await page.click('[data-key="blog/tide-line"]');
   await page.waitForSelector('#editor');
   await screen('editor');
@@ -189,6 +216,63 @@ try {
     }
   }
   await page.click('#create');
+  assert(await page.locator('#remove-entry').isHidden());
+  await page.fill('#title','模拟私密文稿');
+  await page.fill('#description','仅限测试');
+  await page.fill('#body','$$\n\\box{E=mc^2}\n$$');
+  await page.waitForSelector('#rendered .fbox');
+  await page.fill('#slug','private-smoke');
+  await page.selectOption('#visibility','private');
+  await page.setInputFiles('#inline-images','src/assets/lake.png');
+  await page.waitForSelector('#rendered img');
+  const confirmEditor=async()=>{
+    await page.locator('#editor .save').first().click();
+    await page.click('#accept');
+  };
+  vault.safe=false;
+  await confirmEditor();
+  await page.waitForSelector('#status[data-error=true]');
+  assert.equal(vault.encoded.length,0);
+  assert.equal(committed,4);
+  vault.safe=true;
+  await confirmEditor();
+  const row=page.locator('[data-key="blog/private-smoke"]');
+  await row.waitFor();
+  assert.equal(await row.getAttribute('data-private'),'true');
+  assert.equal(vault.writes[0].length,2);
+  assert.equal(committed,4);
+  assert(!JSON.stringify(encoded).includes('模拟私密文稿'));
+  await page.selectOption('#visibility-filter','private');
+  assert.equal(await page.locator('#entries button').count(),1);
+  await row.click();
+  assert.equal(await page.inputValue('#visibility'),'private');
+  assert((await page.getAttribute('#rendered img','src')).startsWith('data:image/webp'));
+  await page.click('#remove-entry');
+  await page.click('#confirm [value=no]');
+  assert.equal(vault.writes.length,1);
+  await page.selectOption('#visibility','public');
+  await confirmEditor();
+  await page.waitForSelector('[data-key="blog/private-smoke"][data-private="false"]');
+  assert.equal(writes.at(-1).length,2);
+  assert.equal(vault.writes.at(-1)[0].sha,null);
+  await row.click();
+  await page.selectOption('#visibility','private');
+  await confirmEditor();
+  await page.waitForSelector('[data-key="blog/private-smoke"][data-private="true"]');
+  assert.equal(writes.at(-1)[0].sha,null);
+  await row.click();
+  await page.click('#remove-entry');
+  await page.click('#accept');
+  await page.waitForSelector('#library');
+  assert.equal(await row.count(),0);
+  assert.equal(vault.writes.at(-1)[0].sha,null);
+  await page.click('[data-key="blog/arrival"]');
+  await page.click('#remove-entry');
+  await page.click('#accept');
+  await page.waitForSelector('#library');
+  assert.equal(await page.locator('[data-key="blog/arrival"]').count(),0);
+  assert.deepEqual(writes.at(-1),[{path:'src/content/blog/arrival.md',mode:'100644',type:'blob',sha:null}]);
+  await page.click('#create');
   await page.fill('#title','新建');
   await page.fill('#description','仅供测试');
   await page.fill('#body','测试');
@@ -199,12 +283,12 @@ try {
   revision='concurrent-change';
   await save('editor');
   assert((await page.locator('#status').textContent()).includes('别处更新'));
-  assert.equal(committed,4);
+  assert.equal(committed,7);
   assert(!JSON.stringify(encoded).includes(marker));
   await page.click('#logout');
   await page.click('#accept');
   await page.waitForSelector('#gate');
   assert(await page.locator('#desk').isHidden());
   assert.deepEqual(errors,[]);
-  console.log(results.join(', ')+': four widths, owner check, atomic media, Markdown edit, duplicate prevention, conflict and logout passed with mocked GitHub.');
+  console.log(results.join(', ')+': four widths, private transfers, deletion and cancellation, boxed math, owner check, atomic media, Markdown edit, duplicate prevention, conflict and logout passed with mocked GitHub.');
 }finally{if(errors.length) console.error(errors);await browser.close()}

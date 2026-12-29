@@ -1,13 +1,16 @@
 import { url, type Profile } from '../site';
 import { paperAttachment } from './forms';
-import { github, localCopy, loadProfile, notePath, localhost, official, repo, isEntry, type Repository, type Snapshot } from './repository';
+import { documents, loadPrivate, previews, removeDocument, storeDocument, type Shelf, type Document } from './library';
+import { github, localCopy, loadProfile, notePath, localhost, official, repo, isEntry, type Repository } from './repository';
 import { editorKind, bindInlineImages, inlineChanges, el, input, button, form, text, bindAppearance, fillProfile, profileChanges, rememberUploads, fillEditor, switchKind, renderPreview, serialize, download, type Title } from './forms';
 
 
 const titles:Title[]=JSON.parse(el('library').dataset.titles!);
 const names=Object.fromEntries(Array.from(el<HTMLSelectElement>('kind').options,o=>[o.value,o.text]));
 let source:Repository;
-let snapshot:Snapshot;
+let published:Shelf;
+let vault:Shelf|undefined;
+let editing:Document|null=null;
 let profile:Profile;
 let dirty=false;
 let busy=false;
@@ -43,6 +46,7 @@ async function ask(title:string,copy:string,ok:string){
   const dialog=el<HTMLDialogElement>('confirm');
   if(dialog.open)return false;
   text('confirm-title',title);text('confirm-copy',copy);text('accept',ok);
+  dialog.toggleAttribute('data-danger',ok==='确认删除');
   dialog.returnValue='';
   dialog.showModal();
   return new Promise<boolean>(resolve=>{
@@ -76,18 +80,18 @@ function list(){
   entries.replaceChildren();
   const filter=input('filter').value.toLowerCase().trim();
   const kind=input('category-filter').value;
-  const data=Object.keys(snapshot.files).filter(isEntry).map(path=>{
-    const key=path.slice('src/content/'.length,-3);
-    return titles.find(entry=>entry.key===key)??{key,title:key,day:'',sample:false};
-  }).sort((a,b)=>b.day.localeCompare(a.day));
+  const data=[...documents(published),...(vault?documents(vault):[])].sort((a,b)=>b.day.localeCompare(a.day));
+  const visibility=input('visibility-filter').value;
   for(const entry of data){
+    if(visibility && entry.shelf.private!==(visibility==='private'))continue;
     const collection=entry.key.split('/')[0];
     const section=editorKind(collection,entry.category);
     if(kind&&kind!==section&&!(kind==='blog'&&collection==='blog'))continue;
     if(!(entry.title+entry.key).toLowerCase().includes(filter))continue;
     const row=document.createElement('button');
     row.className='entry';
-    for(const [tag,label] of [['time',entry.day],['small',names[section]],['b',entry.title],['small',entry.sample?'示例':''],['em','编辑']]){
+    row.dataset.private=String(entry.shelf.private);
+    for(const [tag,label] of [['time',entry.day],['small',names[section]],['b',entry.title],['small',entry.shelf.private?'仅自己可见':entry.sample?'示例':'公开'],['em','编辑']]){
       const item=document.createElement(tag);
       item.textContent=label;
       row.append(item);
@@ -97,23 +101,63 @@ function list(){
   }
   if(!entries.children.length)entries.textContent='没有匹配的文章。';
 }
-async function openEntry(key:string){
-  const path=notePath(key);
-  if(!isEntry(path)||!Object.hasOwn(snapshot.files,path))throw Error('没有找到这篇文章。');
-  const raw=await source.read(path);
-  fillEditor(key,raw);
+function visibility(){
+  const privateMode=input('visibility').value==='private';
+  const moving=editing && editing.shelf.private!==privateMode;
+  text('visibility-hint',localhost?'本机副本不连接私有仓库。':privateMode
+    ? (moving?'先存入私有仓库，再从博客下架。已公开的历史版本和附件仍可访问。':'正文与新上传的附件仅存入 quinny-private，可在文章管理中查看。')
+    : (moving?'保存后，文章和引用的附件将提交到公开仓库。':'文章将提交到公开仓库。'));
+  for(const span of document.querySelectorAll('#editor .save span'))span.textContent=localhost?'保存到本地':privateMode?'保存私密文章':'保存并发布';
+}
+function startEditor(current:Document|null,raw:string,images=new Map<string,string>()){
+  editing=current;
+  input('visibility').value=current?.shelf.private||(!current&&vault&&input('visibility-filter').value==='private')?'private':'public';
+  button('remove-entry').hidden=!current;
+  fillEditor(current?.key||'',raw,input('category-filter').value||'blog',images);
+  visibility();
   show('editor');
+}
+async function openEntry(key:string,shelf=published){
+  const path=notePath(key);
+  if(!shelf||!isEntry(path)||!Object.hasOwn(shelf.state.files,path))throw Error('没有找到这篇文章。');
+  const raw=await shelf.source.read(path);
+  const title=shelf.titles.find(t=>t.key===key)?.title||key;
+  startEditor({shelf,key,title},raw,await previews(shelf,raw));
+}
+async function deleteArticle(){
+  const current=editing;
+  if(!current||busy)return;
+  const scope=localhost?'本地副本':current.shelf.private?'私有仓库':'公开博客';
+  const effect=localhost?'不会影响线上网站。':'构建完成后更新网站。附件和 Git 历史会保留。';
+  if(!await ask('删除文章？','将从'+scope+'删除《'+current.title+'》。'+
+    (current.shelf.private?'附件和 Git 历史会保留。':effect)+(dirty?'未保存的修改也会丢失。':''),'确认删除'))return;
+  await pending('正在删除文章…',async()=>{
+    await removeDocument(current);
+    editing=null;
+    show('library');
+    notice(!localhost&&!current.shelf.private?'删除已提交，等待网站重新构建。':'文章已删除。');
+  });
 }
 async function connect(){
   const credential=input('credential');
   if(!localhost&&!official)throw Error('请在正式站点登录。');
   if(!localhost&&!credential.value.trim().startsWith('github_pat_'))throw Error('请使用仅授权本站仓库的 GitHub 细粒度令牌。');
   source=localhost?localCopy():github(credential.value.trim());
+  const privateSource=localhost?undefined:github(credential.value.trim(),true);
   credential.value='';
   try{
-    snapshot=await source.open();
+    published={source,state:await source.open(),titles,private:false};
     profile=await loadProfile(source);
-  }catch(e){source.close();throw e}
+  }catch(e){source.close();privateSource?.close();throw e}
+  let reason='';
+  if(privateSource){
+    try{vault=await loadPrivate(privateSource)}
+    catch(error){privateSource.close();reason=error instanceof Error?error.message:'请检查仓库权限。'}
+  }
+  el<HTMLOptionElement>('private-option').disabled=!vault;
+  input('visibility-filter').hidden=!vault;
+  el('visibility-line').hidden=!vault;
+  text('vault-status',localhost?'仅管理本机副本。':vault?'已连接公开仓库和私有仓库。仅自己可见的文章可在此查看。':'私有仓库未连接，仅管理公开文章。'+reason);
   el('gate').hidden=true;
   el('desk').hidden=false;
   el('logout').hidden=false;
@@ -142,16 +186,19 @@ function start(){
   form('login').onsubmit=e=>{e.preventDefault();void pending('正在验证站主身份…',connect)};
   button('logout').onclick=async()=>{
     if(!await discard())return;
-    dirty=false;source.close();location.replace(url('admin/'));
+    dirty=false;source.close();vault?.source.close();location.replace(url('admin/'));
   };
   button('appearance').onclick=async()=>{if(el('profile').hidden&&await discard())show('profile')};
   button('writing').onclick=button('back').onclick=async()=>{if(await discard())show('library')};
   button('revert').onclick=async()=>{if(await discard())show('profile')};
   input('filter').oninput=list;
   input('category-filter').onchange=list;
+  input('visibility-filter').onchange=list;
+  input('visibility').onchange=visibility;
+  button('remove-entry').onclick=deleteArticle;
   el('entries').addEventListener('click',event=>{
     const row=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-key]');
-    if(row)void pending('正在读取文章…',()=>openEntry(row.dataset.key!));
+    if(row)void pending('正在读取文章…',()=>openEntry(row.dataset.key!,row.dataset.private==='true'?vault:published));
   });
   bindAppearance(changed,failure);
   form('profile').addEventListener('invalid',e=>{
@@ -164,7 +211,7 @@ function start(){
       const {changes,data}=profileChanges();
       if(!await confirmSave('个人资料和外观设置'))return;
       await pending('正在保存首页设置…',async()=>{
-        snapshot=await source.save(changes,'Update blog profile and appearance');
+        published.state=await source.save(changes,'Update blog profile and appearance');
         profile=data;
         dirty=false;
         rememberUploads(profile);
@@ -174,8 +221,7 @@ function start(){
     }catch(error){failure(error)}
   };
   button('create').onclick=()=>{
-    fillEditor('','',input('category-filter').value||'blog');
-    show('editor');input('title').focus();
+    startEditor(null,'');input('title').focus();
   };
   bindInlineImages();
   input('kind').onchange=switchKind;
@@ -189,22 +235,29 @@ function start(){
     try{
       const attachment=await paperAttachment();
       const {key,title,raw,isNew}=serialize(true,attachment);
-      const path=notePath(key);
-      if(isNew && Object.hasOwn(snapshot.files,path))throw Error('该链接已存在，请更换永久链接名。');
+      const target=input('visibility').value==='private'?vault:published;
+      if(!target)throw Error('私有仓库不可用，未保存文章。');
+      const moving=editing&&editing.shelf!==target;
+      if((isNew||moving)&&Object.hasOwn(target.state.files,notePath(key)))throw Error('该链接已存在，请更换永久链接名。');
       const images=inlineChanges(raw);
-      if(!await confirmSave('《'+title.title+'》'+(images.length?'及 '+images.length+' 张插图':'')+(attachment?'和 PDF 全文':'')))return;
+      const label='《'+title.title+'》'+(images.length?'及 '+images.length+' 张插图':'')+(attachment?'和 PDF 全文':'');
+      const confirmed=target.private?
+        await ask('保存为仅自己可见？',label+'将存入私有仓库。'+(moving?'随后下架公开版。公开仓库中的历史记录和原有附件仍可访问。':''),'确认保存'):
+        await confirmSave(label+(moving?'及其私有附件将对所有人公开，随后移除私有副本。文章':''));
+      if(!confirmed)return;
       await pending('正在保存文章…',async()=>{
-        snapshot=await source.save([{path,value:raw},...images,...(attachment?[attachment]:[])],(isNew?'Publish ':'Update ')+key);
-        const index=titles.findIndex(t=>t.key===key);
-        if(index===-1)titles.push(title);else titles[index]=title;
-        input('filter').value='';input('category-filter').value='';
+        const warning=await storeDocument(target,editing,title,raw,[...images,...(attachment?[attachment]:[])]);
+        editing=null;
+        input('filter').value='';input('category-filter').value='';input('visibility-filter').value='';
         show('library');
-        saved(title.sample&&!profile.showSamples?'':key+'/');
+        if(warning)notice(warning,true);
+        else if(target.private)notice(moving?'私有副本已保存。公开页面将在部署完成后下架。':'已保存到私有仓库，仅自己可见。');
+        else saved(title.sample&&!profile.showSamples?'':key+'/');
       });
     }catch(error){failure(error)}
   };
   window.addEventListener('beforeunload',e=>{if(dirty||busy)e.preventDefault()});
-  window.addEventListener('pagehide',()=>source?.close());
+  window.addEventListener('pagehide',()=>{source?.close();vault?.source.close()});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 }
 start();

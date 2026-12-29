@@ -84,6 +84,13 @@ main { padding-bottom:70px }
 .mini-foot em { font:italic 2.3cqw var(--latin); margin-left:1cqw; opacity:.7 }
 .mini-foot span { float:right; margin-right:6cqw }
 .bottom-actions { margin-top:25px }
+.bottom-actions .save { margin-left:auto }
+#remove-entry { padding:10px 0; color:var(--red); font:14px/1.8 var(--sans) }
+#remove-entry:hover { text-decoration:underline; text-underline-offset:5px }
+#confirm[data-danger] #accept { background:var(--red) }
+#confirm-copy { overflow-wrap:anywhere; white-space:pre-line }
+#vault-status { margin:0 0 18px }
+.entry[data-private="true"] small:last-of-type { color:var(--green) }
 .filters,.pair { display:grid; grid-template-columns:1fr 1fr; gap:0 18px }
 .filters { grid-template-columns:135px 1fr; margin-bottom:20px }
 .pair>* { min-width:0 }

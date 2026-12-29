@@ -61,7 +61,15 @@ async function save(changes){
   if(!Array.isArray(changes) || !changes.length) throw Error('Unexpected changes');
   const previous=new Map();
   try{
-    for(const {path,value,binary} of changes) {
+    for(const {path,value,binary,remove} of changes) {
+      if(remove){
+        if(typeof path!=='string'||!isEntry(path)||binary||changes.length!==1)throw Error('Invalid deletion');
+        const dest=resolve(sandbox,path);
+        if(!dest.startsWith(sandbox+sep))throw Error('Invalid target');
+        previous.set(dest,await readFile(dest));
+        await unlink(dest);
+        continue;
+      }
       if(typeof path!=='string' || typeof value!=='string' || (binary?!isPhoto(path)&&!isPdf(path):path!==profile&&!isEntry(path))) throw Error('Invalid path');
       if(path===profile) JSON.parse(value);
       const dest=resolve(sandbox,path);
