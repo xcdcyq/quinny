@@ -9,13 +9,16 @@ import Icon from '../../components/Icon.astro';
 import { url } from '../../site';
 import {date, href, minutes, notes, type Note} from '../../lib/content';
 import { pictures } from '../../lib/pictures';
+import PdfReader from '../../components/PdfReader.astro';
 
 export async function getStaticPaths() {
   const entries = await notes();
-  return entries.map((item, i) => ({
-    params:{section:item.collection, id:item.id},
-    props:{item, older:entries[i+1], newer:entries[i-1]},
-  }));
+  return ['blog','research','journal'].flatMap(groupName => entries.filter(item =>
+    (item.collection==='research' && item.data.category==='文献学习日志'?'journal':item.collection)===groupName)
+    .map((item, i, group) => ({
+      params:{section:item.collection, id:item.id},
+      props:{item, older:group[i+1], newer:group[i-1]},
+    })));
 }
 
 interface Props { item:Note; newer?:Note; older?:Note }
@@ -25,20 +28,29 @@ const { Content, headings } = await render(item);
 const toc = headings.filter(heading => heading.depth===2);
 const photo = image ? pictures[image] : undefined;
 const section = item.collection;
-const label = section === 'research' ? '科研' : '博客';
+const paper = item.collection === 'research' && category !== '文献学习日志' ? item.data : null;
+const label = ['文献学习日志','读书笔记'].includes(category)?category:section === 'research' ? '科研' : '博客';
 ---
 <Shell title={title} description={description} section={section}>
-  <div class="wrap sheet">
+  <div class:list={['wrap','sheet',{paper:!!paper}]}>
     <article>
       <header>
-        <div class="article-links"><a href={url(section+'/')} class="link"><Icon name="left" size={17}/> 返回{label}</a>
+        <div class="article-links"><a href={url(category==='文献学习日志'?'research/#reading-log':category==='读书笔记'?'blog/?category=读书笔记':section+'/')} class="link"><Icon name="left" size={17}/> 返回{label}</a>
         <a class="link" href={url('admin/?edit='+encodeURIComponent(item.collection+'/'+item.id))}><Icon name="pencil" size={15}/>编辑文章</a></div>
         <h1>{title}</h1>
         <div class="meta">
           <time datetime={date(item)}>{date(item).replaceAll('-','.')}</time>
-          <span class="category">{category}</span><span>{minutes(item)} 分钟阅读</span>
-          {sample && <span class="sample">示例文章</span>}
+          <span class="category">{category}</span>{!paper && <span>{minutes(item)} 分钟阅读</span>}
+          {sample && <span class="sample">{paper?'演示排版 · 非真实论文':'示例文章'}</span>}
         </div>
+        {paper && <section class="abstract">
+          {paper.authors && <p>{paper.authors}</p>}
+          {paper.venue && <p>{paper.venue}</p>}
+          <h2>摘要 <span class="english">Abstract</span></h2>
+          <p>{description}</p>
+          {tags.length>0 && <p class="keywords">关键词　{tags.join(' · ')}</p>}
+          {paper.original && <a class="link" target="_blank" rel="noopener noreferrer" href={paper.original}>查看原文 ↗</a>}
+        </section>}
       </header>
       {toc.length>1 && <details><summary>文章目录</summary>{toc.map(h => <a href={'#'+h.slug}>{h.text}</a>)}</details>}
       {photo && <figure>
@@ -46,15 +58,16 @@ const label = section === 'research' ? '科研' : '博客';
         <figcaption>{photo.alt}{sample && ' · AI 生成示例'}</figcaption>
       </figure>}
       <div class="prose"><Content/></div>
-      <div class="tags">
+      {paper?.pdf && <PdfReader src={paper.pdf.startsWith('https://')?paper.pdf:url(paper.pdf)}/>}
+      {section==='blog' && <div class="tags">
         {tags.map(tag => <a href={url('blog/?tag='+encodeURIComponent(tag))}># {tag}</a>)}
-      </div>
+      </div>}
       <nav class="siblings" aria-label="文章翻页">
         {older && <a rel="prev" href={href(older)}><span>上一篇</span>{older.data.title}</a>}
         {newer && <a rel="next" href={href(newer)}><span>下一篇</span>{newer.data.title}</a>}
       </nav>
     </article>
-    {toc.length>1 && <aside>
+    {!paper && toc.length>1 && <aside>
       <nav aria-label="文章目录">
         <h2>文章目录</h2>
         {toc.map((h, i) => <a href={'#'+h.slug}><span>{String(i+1).padStart(2,'0')}</span>{h.text}</a>)}
@@ -63,6 +76,14 @@ const label = section === 'research' ? '科研' : '博客';
   </div>
 </Shell>
 <style>
+  .sheet article { min-width:0; overflow-wrap:anywhere }
+  .sheet.paper { display:block; max-width:850px; overflow-wrap:anywhere }
+  .paper details { display:block }
+  .abstract { margin-top:18px; color:var(--text); line-height:2 }
+  .abstract h2 { margin:25px 0 12px; color:var(--ink); font-size:20px }
+  .abstract .english { margin-left:8px; font-size:19px }
+  .abstract p { white-space:pre-line }
+  .keywords { margin:16px 0 8px; font-size:14px; color:var(--muted) }
   .article-links { display:flex; align-items:center; justify-content:space-between }
   .article-links a+a { color:var(--muted); font-size:13px }
   .sheet { max-width:1010px; display:grid; grid-template-columns:minmax(0,700px) minmax(160px,1fr); gap:8%; padding-top:54px }

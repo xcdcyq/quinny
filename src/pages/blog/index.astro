@@ -3,16 +3,18 @@ import Shell from '../../layouts/Shell.astro';
 import NoteList from '../../components/NoteList.astro';
 import { notes, date } from '../../lib/content';
 import { site } from '../../site';
-const entries = await notes();
+const entries = (await notes()).filter(item => item.collection === 'blog');
 const categories = [...new Set(entries.map(item => item.data.category))];
 const tags = [...new Set(entries.flatMap(item => item.data.tags))];
-const years = [...new Set(entries.map(item => date(item).slice(0,4)))];
+const pinned = entries.filter(item=>item.data.pinned);
+const archive = entries.filter(item=>!item.data.pinned);
+const years = [...new Set(archive.map(item => date(item).slice(0,4)))];
 ---
 <Shell title="博客" section="blog">
   <div class="wrap narrow">
     <div class="intro">
       <h1>博客 <span class="english">Journal</span></h1>
-      <p>日常随笔、读书笔记与海岸研究札记。</p>
+      <p>日常随笔、读书笔记与学习笔记。</p>
     </div>
     <div class="filters" aria-label="文章筛选">
       {['全部', ...categories].map((category,i) => <button aria-pressed={i===0} data-filter={i===0 ? '' : category}>{category}</button>)}
@@ -21,9 +23,12 @@ const years = [...new Set(entries.map(item => date(item).slice(0,4)))];
         {tags.map(tag => <option value={tag}>{tag}</option>)}
       </select>
     </div>
+    {pinned.length>0 && <section class="year pinned" aria-label="置顶文章">
+      <NoteList items={pinned}/>
+    </section>}
     {years.map((year,i) => <section class="year">
       <div class="heading"><h2>{year}</h2>{!i && site.showSamples && <span class="sample-note">含示例文章</span>}</div>
-      <NoteList items={entries.filter(item => date(item).startsWith(year))}/>
+      <NoteList items={archive.filter(item => date(item).startsWith(year))}/>
     </section>)}
     <p id="empty" hidden>这个分类下没有符合的文章，试试其他标签。</p>
   </div>
@@ -47,7 +52,8 @@ const years = [...new Set(entries.map(item => date(item).slice(0,4)))];
   select.onchange = () => filter(document.querySelector<HTMLElement>('[data-filter][aria-pressed="true"]')!.dataset.filter!);
   const tag = new URLSearchParams(location.search).get('tag');
   if (tag && [...select.options].some(option => option.value===tag)) select.value = tag;
-  filter('');
+  const selected = new URLSearchParams(location.search).get('category');
+  filter(Array.from(buttons).find(b=>b.dataset.filter===selected)?.dataset.filter || '');
 </script>
 <style>
   .filters { border-block:1px solid var(--rule); display:flex; flex-wrap:wrap; gap:6px 25px; align-items:center; padding:13px 0 }

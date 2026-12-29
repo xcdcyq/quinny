@@ -22,10 +22,11 @@ const covers = await Promise.all([
   {id:'coast',name:'动态灯塔',src:headland},
   ...Object.entries(pictures).map(([id,p])=>({id,name:p.title,src:p.src})),
 ].map(async item=>({...item,preview:(await getImage({src:item.src,width:1000,format:'webp'})).src})));
+const kinds = {blog:'博客',study:'学习笔记',reading:'读书笔记',journal:'文献学习日志',research:'论文',literature:'文学'};
 const titles=(await Promise.all([getCollection('blog'),getCollection('research'),getCollection('literature')]))
   .flat().filter(item=>!item.data.draft).map(item=>({
     key:item.collection+'/'+item.id, title:item.data.title, day:item.data.date.toISOString().slice(0,10),
-    sample:item.data.sample
+    sample:item.data.sample, category:item.collection==='literature'?undefined:item.data.category
   }));
 ---
 <!doctype html>
@@ -113,7 +114,7 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
                 </div>
                 <input type="file" accept="image/jpeg,image/png,image/webp" id="cover-file" hidden/>
                 <div class="inline-actions"><button type="button" id="pick-cover">上传背景图</button><button type="button" id="reset-cover">恢复灯塔</button></div>
-                <p class="hint" id="coast-hint">在首页任意位置移动鼠标，灯光都会跟随指针。手机上可轻触海岸引导灯光。右下角可暂停动画。</p>
+                <p class="hint" id="coast-hint">右下角可切换追随鼠标和自动扫海。追随模式下，手机上可轻触海岸引导灯光。</p>
                 <label id="position-label">背景取景位置<input id="position" type="range" min="0" max="100"/></label>
                 <p class="hint">支持 JPG、PNG 和 WebP，单张不超过 12 MB。上传前会在浏览器中缩放并重新编码。</p>
               </fieldset>
@@ -155,7 +156,7 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
           </div>
           <div class="filters">
             <select id="category-filter" aria-label="选择栏目">
-              <option value="">全部栏目</option><option value="blog">博客</option><option value="research">科研</option><option value="literature">文学</option>
+              <option value="">全部栏目</option>{Object.entries(kinds).map(([key,name])=><option value={key}>{name}</option>)}
             </select>
             <input type="search" id="filter" placeholder="按标题或文件名查找" aria-label="查找文章"/>
           </div>
@@ -171,10 +172,26 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
           </div>
           <div class="editor-grid">
             <div>
-              <label>标题<input id="title" placeholder="写下文章标题" maxlength="120" required/></label>
+              <div class="pair">
+                <label>栏目<select id="kind">{Object.entries(kinds).map(([key,name])=><option value={key}>{name}</option>)}</select></label>
+                <label>日期<input type="date" id="day" required/></label>
+              </div>
+              <label>标题<input id="title" placeholder="写下文章标题" maxlength="300" required/></label>
+              <label>摘要<textarea id="description" rows="3" maxlength="5000" required></textarea></label>
+              <fieldset id="paper-info" hidden>
+                <legend>论文信息</legend>
+                <label>作者<input id="authors" placeholder="按署名顺序填写"/></label>
+                <label>期刊或会议<input id="venue" placeholder="名称、卷期和页码"/></label>
+                <label>原文链接或 DOI 网址<input type="url" id="original" pattern="https://.+" placeholder="https://doi.org/…"/></label>
+                <label>PDF 地址<input id="pdf-url" placeholder="可选，填写 HTTPS 直链或下方上传文件"/></label>
+                <label>上传 PDF<input type="file" id="pdf-file" accept="application/pdf,.pdf"/></label>
+                <p class="hint">上传文件优先于地址，最大 10 MB。请只上传可公开的全文。发布后文件会保留在 Git 历史中。正文可留空。</p>
+              </fieldset>
               <div class="tools-line">
                 <label for="body">正文</label>
                 <div class="formats" role="group" aria-label="Markdown 排版">
+                  <button type="button" id="insert-image" title="在光标处插入图片">插图</button>
+                  <input id="inline-images" type="file" multiple accept="image/jpeg,image/png,image/webp" hidden />
                   <button type="button" data-format="heading" title="小标题" aria-label="小标题">H₂</button>
                   <button type="button" data-format="strong" title="加粗" aria-label="加粗"><b>B</b></button>
                   <button type="button" data-format="italic" title="斜体" aria-label="斜体"><i>I</i></button>
@@ -185,13 +202,9 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
                 </div>
               </div>
               <textarea id="body" rows="13" required placeholder="从第一段开始……"></textarea>
+              <p class="hint" id="image-hint" role="status">可多选、粘贴或拖入图片，方括号里可改图片说明。图片随正文保存。</p>
               <p class="hint">支持 Markdown 和数学公式。私人草稿请下载到本机，不要发布到公开仓库。</p>
-              <div class="pair">
-                <label>栏目<select id="kind"><option value="blog">博客</option><option value="research">科研</option><option value="literature">文学</option></select></label>
-                <label>日期<input type="date" id="day" required/></label>
-              </div>
               <label>永久链接名<input id="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="90" placeholder="例如 tide-at-dawn" title="用小写字母、数字和短横线组成"/></label>
-              <label>摘要<textarea id="description" rows="2" maxlength="500" required></textarea></label>
               <div id="metadata">
                 <div class="pair"><label>分类<input id="category" maxlength="40" /></label><label>标签<input id="tags" placeholder="海岸，生活"/></label></div>
                 <div class="pair">
@@ -203,12 +216,14 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
                 <label>作品名<input id="book" /></label>
                 <label>章节序号<input id="chapter" type="number" min="1" step="1"/></label>
               </div>
+              <label class="toggle" id="pin-line"><input type="checkbox" id="pinned"/>置顶到首页和博客列表</label>
               <label class="toggle" id="sample-line"><input type="checkbox" id="sample"/>保留示例标记</label>
             </div>
             <div class="reading-preview">
               <div class="caption"><span><Icon name="eye" size={18}/> 正文预览</span><small id="count"></small></div>
               <h2 id="article-title"></h2>
               <div class="meta" id="article-meta"></div>
+              <p id="paper-preview" style="white-space:pre-line;overflow-wrap:anywhere"></p>
               <div id="rendered" class="prose"></div>
             </div>
           </div>

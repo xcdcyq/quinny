@@ -8,6 +8,7 @@ const base='https://xcdcyq.github.io/quinny/';
 const contents={
   'src/profile.json':await readFile('src/profile.json','utf8'),
   'src/content/blog/tide-line.md':await readFile('src/content/blog/tide-line.md','utf8'),
+  'src/content/blog/arrival.md':await readFile('src/content/blog/arrival.md','utf8'),
 };
 const types={'.js':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html;charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml','.webp':'image/webp'};
 const results=[];
@@ -133,6 +134,14 @@ try {
   assert.equal(JSON.parse(encoded[2].content).nickname,'小舟');
   await page.click('#writing');
   await screen('library');
+  await page.selectOption('#category-filter','study');
+  assert.equal(await page.locator('#entries button').count(),1);
+  await page.click('[data-key="blog/arrival"]');
+  await page.waitForSelector('#editor');
+  assert.equal(await page.inputValue('#kind'),'study');
+  assert.equal(await page.inputValue('#category'),'学习笔记');
+  await page.click('#back');
+  await page.selectOption('#category-filter','');
   await page.click('[data-key="blog/tide-line"]');
   await page.waitForSelector('#editor');
   await screen('editor');
@@ -140,10 +149,45 @@ try {
   await page.fill('#body','## 你好\n\n网页编辑演示');
   await page.click('button[data-format="strong"]');
   assert((await page.inputValue('#body')).includes('**重点**'));
+  await page.check('#pinned');
+  await page.setInputFiles('#inline-images',['src/assets/shore.png','src/assets/lake.png']);
+  await page.waitForFunction(()=>document.querySelectorAll('#rendered img').length===2);
   await save('editor');
+  assert.equal(writes[1].length,3);
+  assert(encoded[3].content.includes('pinned: true'));
+  for(const image of writes[1].slice(1)){
+    assert(image.path.startsWith('public/media/inline-'));
+    assert(encoded[3].content.includes(image.path.slice(6)));
+  }
   assert.equal(committed,2);
   assert.equal(writes[1][0].path,'src/content/blog/tide-line.md');
   assert(encoded[3].content.includes('修改后的随笔'));
+  for(const [kind,category,dir] of [['study','学习笔记','blog'],['research','论文','research']]){
+    await page.selectOption('#category-filter',kind);
+    await page.click('#create');
+    assert.equal(await page.inputValue('#category'),category);
+    await page.fill('#title','模拟测试');
+    await page.fill('#description','仅供测试');
+    if(kind==='research'){
+      await page.fill('#authors','示例作者');
+      await page.fill('#venue','示例期刊');
+      await page.fill('#original','https://example.org/paper');
+      await page.setInputFiles('#pdf-file',{name:'test.pdf',mimeType:'application/pdf',buffer:await page.pdf()});
+    }else await page.fill('#body','测试');
+    await page.fill('#slug','sample-test');
+    await save('editor');
+    assert.equal(writes.at(-1)[0].path,'src/content/'+dir+'/sample-test.md');
+    const change=writes.at(-1);
+    const document=encoded.at(-change.length).content;
+    assert(document.includes('category: '+category));
+    if(kind==='research'){
+      assert.equal(change.length,2);
+      assert.match(change[1].path,/^public\/media\/paper-[a-f0-9-]+\.pdf$/);
+      assert(document.includes(change[1].path.slice(7)));
+      assert(document.includes('示例作者')&&document.includes('示例期刊')&&document.includes('https://example.org/paper'));
+      assert.equal(encoded.at(-1).encoding,'base64');
+    }
+  }
   await page.click('#create');
   await page.fill('#title','新建');
   await page.fill('#description','仅供测试');
@@ -155,7 +199,7 @@ try {
   revision='concurrent-change';
   await save('editor');
   assert((await page.locator('#status').textContent()).includes('别处更新'));
-  assert.equal(committed,2);
+  assert.equal(committed,4);
   assert(!JSON.stringify(encoded).includes(marker));
   await page.click('#logout');
   await page.click('#accept');

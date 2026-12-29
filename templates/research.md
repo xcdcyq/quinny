@@ -1,38 +1,15 @@
 ---
-title: "替换为科研笔记标题"
-description: "用一句话概括要解决的问题。"
+title: "替换为论文正式标题"
+description: "填写可以公开的摘要。"
+authors: "按论文署名顺序填写"
+venue: "期刊或会议名称、卷期、页码"
+# original: "https://doi.org/..."
+# pdf: "media/paper.pdf"
 date: 2026-12-28
-category: 科研笔记
-tags: [海岸工程, 数据分析]
+category: 论文
+tags: []
 ---
 
-## 问题与方法
+## 引用与链接
 
-在这里写研究问题。行内公式写作 $y=x^2$。
-
-$$
-y = ax^2 + bx + c
-$$
-
-## 示例代码
-
-```python
-def square(x):
-    return x ** 2
-```
-
-```matlab
-x = 0:0.1:1;
-y = x.^2;
-```
-
-## 结果
-
-| 变量 | 数值 |
-| --- | ---: |
-| x | 2 |
-| y | 4 |
-
-## 参考文献
-
-在这里添加文献或 PDF 链接。
+填写完整引文、DOI 或公开的论文链接。

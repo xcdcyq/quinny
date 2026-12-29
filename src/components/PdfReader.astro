@@ -1,0 +1,91 @@
+---
+interface Props { src:string }
+const {src}=Astro.props;
+---
+<section id="pdf" aria-label="PDF 阅读器">
+  <div class="toolbar">
+    <strong>PDF 全文</strong>
+    <a class="link" href={src} target="_blank" rel="noopener noreferrer">打开原文件 ↗</a>
+  </div>
+  <div class="controls" hidden>
+    <button type="button" data-prev>上一页</button>
+    <span aria-live="polite" data-count></span>
+    <button type="button" data-next>下一页</button>
+    <button type="button" data-less aria-label="缩小">−</button>
+    <button type="button" data-fit title="适应宽度">100%</button>
+    <button type="button" data-more aria-label="放大">＋</button>
+  </div>
+  <p role="status">正在准备阅读器，如未显示请打开原文件。</p>
+  <div class="paper-view" tabindex="0" aria-label="论文页面" hidden><canvas></canvas></div>
+</section>
+<style>
+  #pdf { border-block:1px solid var(--rule); margin:30px 0; scroll-margin-top:20px }
+  .toolbar,.controls { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:14px 0 }
+  .controls { justify-content:center; background:var(--tint); padding:6px 0; font:14px var(--sans); flex-wrap:wrap }
+  button { min-width:32px; height:36px; padding:0 6px }
+  button:disabled { opacity:.42; cursor:default }
+  [data-less] { margin-left:2%; font-size:20px }
+  p { color:var(--muted); padding:12px 0 }
+  .paper-view { overflow:auto; background:#d7dcd7; max-height:78vh; overscroll-behavior-x:contain }
+  canvas { display:block; margin:auto }
+</style>
+<script>
+  import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  async function start(reader:HTMLElement) {
+    const message=reader.querySelector('p')!;
+    const frame=reader.querySelector<HTMLElement>('.paper-view')!;
+    const controls=reader.querySelector<HTMLElement>('.controls')!;
+    const canvas=reader.querySelector('canvas')!;
+    const button=(name:string)=>reader.querySelector<HTMLButtonElement>('[data-'+name+']')!;
+    function failure(){
+      message.textContent='无法在站内显示这份 PDF。请点击“打开原文件”阅读。';
+      message.hidden=false; frame.hidden=true; controls.hidden=true;
+    }
+    try{
+      const pdfjs=await import('pdfjs-dist');
+      pdfjs.GlobalWorkerOptions.workerSrc=worker;
+      const doc=await pdfjs.getDocument({url:reader.querySelector('a')!.href,useWasm:false}).promise;
+      let index=1, zoom=1, rendering=false, pending=false;
+      async function render(){
+        if(rendering){pending=true;return}
+        rendering=true;
+        try{
+          const page=await doc.getPage(index);
+          const width=reader.clientWidth * zoom;
+          const density=Math.min(2,3000/width);
+          const viewport=page.getViewport({scale:width*density/page.getViewport({scale:1}).width});
+          canvas.width=Math.ceil(viewport.width);
+          canvas.height=Math.ceil(viewport.height);
+          canvas.style.width=width+'px';
+          await page.render({canvas,viewport}).promise;
+          message.hidden=true;frame.hidden=false;controls.hidden=false;
+          reader.querySelector('[data-count]')!.textContent=index+' / '+doc.numPages;
+          canvas.setAttribute('aria-label','PDF 第 '+index+' 页');
+          button('prev').disabled=index<=1;
+          button('next').disabled=index>=doc.numPages;
+          button('less').disabled=zoom<=.75;
+          button('more').disabled=zoom>=3;
+          button('fit').textContent=Math.round(zoom*100)+'%';
+          page.cleanup();
+        }catch{failure()}
+        finally{rendering=false;if(pending){pending=false;void render()}}
+      }
+      const turn=(step:number)=>{
+        index=Math.max(1,Math.min(doc.numPages,index+step));
+        frame.scrollTo(0,0);void render();
+      };
+      button('prev').onclick=()=>turn(-1);
+      button('next').onclick=()=>turn(1);
+      button('more').onclick=()=>{zoom=Math.min(3,zoom+.25);void render()};
+      button('less').onclick=()=>{zoom=Math.max(.75,zoom-.25);void render()};
+      button('fit').onclick=()=>{zoom=1;void render()};
+      let width=reader.clientWidth;
+      new ResizeObserver(()=>{if(width!==reader.clientWidth){width=reader.clientWidth;void render()}}).observe(reader);
+      await render();
+    }catch{failure()}
+  }
+  const root=document.querySelector<HTMLElement>('#pdf');
+  if(root)new IntersectionObserver(([entry],observer)=>{
+    if(entry.isIntersecting){observer.disconnect();void start(root)}
+  },{rootMargin:'360px'}).observe(root);
+</script>

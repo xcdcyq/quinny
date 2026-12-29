@@ -7,7 +7,7 @@ const {items, summary=true} = Astro.props;
   {items.map(item => (
     <article data-category={item.data.category} data-tags={item.data.tags.join('|')}>
       <a href={href(item)}>
-        <h3>{item.data.title}</h3>
+        <h3>{item.data.pinned && <span class="pin">置顶</span>}{item.data.title}</h3>
         {summary && <p>{item.data.description}</p>}
         <div class="meta">
           <time datetime={date(item)}>{date(item).replaceAll('-', '.')}</time>
@@ -19,6 +19,7 @@ const {items, summary=true} = Astro.props;
   ))}
 </div>
 <style>
+  .pin { display:inline-block; vertical-align:middle; color:var(--green); border:1px solid currentColor; padding:2px 6px; margin:0 10px 3px 0; font:500 12px/1.4 var(--serif); letter-spacing:.08em }
   article { border-bottom:1px solid var(--faint) }
   article:first-child { border-top:1px solid var(--rule) }
   article a { display:block; padding:22px 0 21px }

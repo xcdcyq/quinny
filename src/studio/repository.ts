@@ -100,7 +100,7 @@ export function github(token:string):Repository {
     },
     async save(changes,message) {
       if(!changes.length || changes.some(c=>c.binary ?
-        ![mediaPath('avatar'),mediaPath('cover')].includes(c.path) : c.path!==settings && !isEntry(c.path))) throw new Error('不支持的文件。');
+        ![mediaPath('avatar'),mediaPath('cover')].includes(c.path) && !/^public\/media\/inline-[a-f0-9-]{36}\.webp$/.test(c.path) && !/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(c.path) : c.path!==settings && !isEntry(c.path))) throw new Error('不支持的文件。');
       if(await head()!==state.revision) throw new Error(conflict);
       const files={...state.files};
       const items=[];

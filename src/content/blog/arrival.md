@@ -2,7 +2,7 @@
 title: 从水位曲线看涌波的到达时刻
 description: 用一组示例数据，比较阈值选取对波前识别的影响。
 date: 2026-05-06
-category: 科研笔记
+category: 学习笔记
 tags: [溃坝涌波, 数据分析, Python]
 sample: true
 ---

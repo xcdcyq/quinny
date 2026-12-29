@@ -10,6 +10,7 @@ import {href, notes, minutes} from '../lib/content';
 import {pictures} from '../lib/pictures';
 
 const entries = await notes();
+const recent = [...entries.filter(e=>e.data.pinned), ...entries.filter(e=>!e.data.pinned).slice(0,5)];
 const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featured! - b.data.featured!);
 ---
 <Shell>
@@ -25,7 +26,7 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
         <h2>最近更新</h2><span class="english" lang="en">Recent</span>
         <a class="link" href={url('blog/')}>全部文章 <Icon name="right" size={17}/></a>
       </div>
-      <NoteList items={entries.slice(0,5)}/>
+      <NoteList items={recent}/>
       {!entries.length && <p>下一篇文章正在写作中。</p>}
     </section>
     <aside>

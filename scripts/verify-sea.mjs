@@ -56,27 +56,28 @@ export async function verifySea(browser,base) {
   await page.locator('[data-sea] .evening').evaluate(img=>img.decode());
   await aim(1113,715);
   await toggle.click();
-  assert(await scene.evaluate(el=>el.hasAttribute('data-paused')));
+  assert.equal(await scene.getAttribute('data-mode'),'sweep');
   const still=await fingerprint();
   await page.mouse.move(600,260);
   await page.waitForTimeout(290);
-  assert.equal(await fingerprint(),still,'Pause freezes the scene');
+  assert.notEqual(await fingerprint(),still,'Automatic sweep keeps moving');
   await canvas.evaluate(el=>{
     el.dispatchEvent(new Event('contextlost'));
     el.getContext('2d').clearRect(0,0,el.width,el.height);
   });
   assert(!(await scene.evaluate(el=>el.hasAttribute('data-drawn'))),'Print fallback during reset');
   await canvas.evaluate(el=>el.dispatchEvent(new Event('contextrestored')));
-  assert.equal(await fingerprint(),still,'Redraw paused scene after context restoration');
+  await page.waitForSelector('[data-drawn]');
   await page.reload();
-  await page.waitForSelector('[data-paused][data-drawn]');
+  await page.waitForSelector('[data-mode="sweep"][data-drawn]');
   await toggle.focus();
   await page.keyboard.press('Enter');
+  await page.waitForSelector('[data-mode="follow"]');
   await page.setViewportSize({width:390,height:844});
   const mobile=await canvas.boundingBox();
   await aim(85,Math.round(mobile.y+mobile.height*.77),true);
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.waitForSelector('[data-paused]');
+  await page.waitForSelector('[data-reduced]');
   const reduced=await fingerprint();
   await page.waitForTimeout(240);
   assert.equal(await fingerprint(),reduced,'Reduced motion');
@@ -86,5 +87,5 @@ export async function verifySea(browser,base) {
   assert(await fallback.locator('[data-sea] img:visible').evaluate(img=>img.naturalWidth>0));
   assert(await fallback.locator('.motion').isHidden());
   await fallback.close();
-  console.log('Sea, page-wide tracking, scroll, night, pause, keyboard, touch, reduced motion and static fallback OK');
+  console.log('Sea, page-wide tracking, scroll, night, sweep, keyboard, touch, reduced motion and static fallback OK');
 }

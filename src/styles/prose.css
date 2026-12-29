@@ -12,6 +12,8 @@
 .prose code { font-family:"JetBrains Mono",Consolas,monospace }
 .prose :not(pre)>code { font-size:.88em; background:var(--tint) }
 [data-theme="dark"] .astro-code,[data-theme="dark"] .astro-code span { color:var(--shiki-dark)!important; background-color:var(--shiki-dark-bg)!important }
+.prose img { display:block; max-width:100%; height:auto; margin:1.6em auto }
+.prose h4 { margin:1.6em 0 .6em }
 .prose .katex-display { overflow-x:auto; overflow-y:hidden; padding:.8em 0; margin:1em 0 }
 .prose .katex { letter-spacing:0; font-size:1.12em }
 .siblings { display:flex; justify-content:space-between; gap:20px; border-top:1px solid var(--rule); padding-top:24px; font-size:16px }

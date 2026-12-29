@@ -1,12 +1,12 @@
 import { drawSurf } from './surf';
 import { drawGulls, drawBeacon, lamp, view, type Light } from './sky';
 
-const key = 'quinny.sea.paused';
+const key = 'quinny.sea.beam';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-function pausedByDefault() {
-  try { return reduced.matches || localStorage.getItem(key)==='1' }
-  catch { return reduced.matches }
+function prefersSweep() {
+  try { return localStorage.getItem(key)==='sweep' }
+  catch { return false }
 }
 
 export function mountSea(root:HTMLElement) {
@@ -19,17 +19,15 @@ export function mountSea(root:HTMLElement) {
   const mini = theme!==document.documentElement;
   const beam:Light = {angle:2.94, distance:475, depth:0, follow:0};
   let pointer:{x:number; y:number; expiry:number} | null = null;
-  let paused=pausedByDefault(), visible=false, lost=false;
+  let sweep=prefersSweep(), visible=false, lost=false;
   let last=0, elapsed=0, frame=0;
 
   function rotate(dt:number) {
-    // Project an orbiting lamp onto the picture plane. It foreshortens
-    // when the beam turns towards the viewer and lingers over the water.
-    const phase = elapsed*.38;
-    const orbit = phase-.54*Math.sin(phase);
-    const depth = Math.sin(orbit);
-    let x = -Math.cos(orbit), y = .19 + depth*(depth>0 ? .59 : .25);
-    let distance = 500 * Math.hypot(x,y);
+    // Sweep between the distant water and the near end of the bay.
+    const phase=elapsed*.42;
+    const depth=(1-Math.cos(phase))*.5;
+    let x=80+755*depth-lamp.x, y=224+77*depth-lamp.y;
+    let distance=Math.hypot(x,y);
     if(pointer && elapsed>=pointer.expiry) pointer=null;
     if(pointer) {
       const rect=canvas.getBoundingClientRect();
@@ -86,26 +84,27 @@ export function mountSea(root:HTMLElement) {
       canvas.width=width;
       canvas.height=Math.round(width*view.height/view.width);
     }
-    if(!paused && pointer) rotate(0);
+    if(!reduced.matches && pointer) rotate(0);
     paint();
-    if(!paused) {
+    if(!reduced.matches) {
       last=performance.now();
       frame=requestAnimationFrame(tick);
     }
   }
 
-  function setPaused(value:boolean) {
-    paused=value;
-    if(pointer?.expiry!==Infinity) pointer=null;
-    root.toggleAttribute('data-paused',paused);
-    toggle.hidden=false;
-    toggle.title=paused?'播放海岸动画':'暂停海岸动画';
+  function updateMode() {
+    if(sweep || reduced.matches) pointer=null;
+    root.dataset.mode=sweep?'sweep':'follow';
+    root.toggleAttribute('data-reduced',reduced.matches);
+    toggle.hidden=reduced.matches;
+    toggle.querySelector('span')!.textContent=sweep?'自动扫海':'追随鼠标';
+    toggle.title=sweep?'切换到追随鼠标':'切换到自动扫海';
     toggle.setAttribute('aria-label',toggle.title);
     sync();
   }
 
   function point(event:PointerEvent) {
-    if(root.hidden || paused) return;
+    if(root.hidden || sweep || reduced.matches) return;
     const mouse=event.pointerType==='mouse';
     if(!mouse && (!event.isPrimary || event.type!=='pointerdown'
         || !surface.contains(event.target as Node) || toggle.contains(event.target as Node))) return;
@@ -118,12 +117,13 @@ export function mountSea(root:HTMLElement) {
   }
   window.addEventListener('pointercancel',()=>{if(pointer?.expiry!==Infinity)pointer=null});
   toggle.addEventListener('click',()=>{
-    setPaused(!paused);
-    try { localStorage.setItem(key,paused?'1':'0') } catch {}
+    sweep=!sweep;
+    updateMode();
+    try { localStorage.setItem(key,root.dataset.mode!) } catch {}
   });
-  reduced.addEventListener('change',()=>setPaused(pausedByDefault()));
+  reduced.addEventListener('change',updateMode);
   document.addEventListener('visibilitychange',sync);
-  // Keep the painted backdrop during a GPU reset, including in paused mode.
+  // Keep the painted backdrop during a GPU reset, including with reduced motion.
   canvas.addEventListener('contextlost',()=>{
     lost=true;
     root.removeAttribute('data-drawn');
@@ -139,5 +139,5 @@ export function mountSea(root:HTMLElement) {
   }).observe(canvas);
   new ResizeObserver(sync).observe(canvas);
   new MutationObserver(sync).observe(theme,{attributes:true,attributeFilter:['data-theme']});
-  setPaused(paused);
+  updateMode();
 }

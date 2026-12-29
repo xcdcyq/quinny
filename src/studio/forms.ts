@@ -141,25 +141,83 @@ export function profileChanges(){
   changes.push({path:settings,value:JSON.stringify(data,null,2)+'\n'});
   return {changes,data};
 }
-export type Title = {key:string;title:string;day:string;sample:boolean};
+export type Title = {key:string;title:string;day:string;sample:boolean;category?:string};
 type Metadata=Record<string,unknown>;
 let metadata:Metadata={};
 let originalKey='';
+const pendingImages = new Map<string,string>();
+const categories:Record<string,string>={study:'学习笔记',reading:'读书笔记',journal:'文献学习日志',research:'论文'};
+export function editorKind(collection:string,category:unknown){
+  if(collection==='research' && category===categories.journal)return 'journal';
+  if(collection==='blog'){
+    if(category===categories.reading)return 'reading';
+    if(category===categories.study)return 'study';
+  }
+  return collection;
+}
+export function inlineChanges(raw:string):Change[]{
+  return [...pendingImages].filter(([path])=>raw.includes(path)).map(([path,data])=>({
+    path:'public'+path, value:data.split(',')[1], binary:true
+  }));
+}
+export function bindInlineImages(){
+  const picker=input('inline-images');
+  const field=el<HTMLTextAreaElement>('body');
+  const editor=form('editor');
+  async function insert(files:File[]){
+    if(!files.length||editor.inert)return;
+    const position=field.selectionStart;
+    editor.inert=true;
+    text('image-hint','正在处理图片…');
+    try{
+      const batch=new Map<string,string>();
+      let size=[...pendingImages.values()].reduce((n,v)=>n+v.length,0);
+      for(const file of files){
+        const data=await compress(file,false);
+        size+=data.length;
+        if(size>45000000)throw Error('本次插图总量过大，请先保存一部分。');
+        batch.set('/media/inline-'+crypto.randomUUID()+'.webp',data);
+      }
+      const markdown=[...batch.keys()].map(path=>'![图片说明]('+path+')').join('\n\n');
+      for(const [path,data] of batch)pendingImages.set(path,data);
+      field.setRangeText('\n\n'+markdown+'\n\n',position,position,'end');
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      text('image-hint','已插入 '+files.length+' 张图片。可修改方括号中的说明，保存文章时一起上传。');
+    }catch(error){text('image-hint',error instanceof Error?error.message:'插图失败')}
+    finally{editor.inert=false;picker.value='';field.focus()}
+  }
+  button('insert-image').onclick=()=>picker.click();
+  picker.onchange=()=>insert(Array.from(picker.files||[]));
+  field.onpaste=event=>{
+    const images=Array.from(event.clipboardData?.files||[]).filter(file=>file.type.startsWith('image/'));
+    if(images.length){event.preventDefault();void insert(images)}
+  };
+  field.ondragover=event=>{if(event.dataTransfer?.types.includes('Files'))event.preventDefault()};
+  field.ondrop=event=>{
+    if(event.dataTransfer?.files.length){event.preventDefault();void insert(Array.from(event.dataTransfer.files))}
+  };
+}
+
 export function fillEditor(key:string,raw:string,kind='blog'){
   originalKey=key;
   const match=raw.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/);
   if(key&&!match)throw Error('无法识别文章头部，保留原文件。');
   metadata=match ? parse(match[1],{maxAliasCount:10}) : {};
+  pendingImages.clear();
+  text('image-hint','可多选、粘贴或拖入图片，方括号里可改图片说明。图片随正文保存。');
+  if(key)kind=editorKind(key.split('/')[0],metadata.category);
   const now=new Date();
   const today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
   const values:Metadata={
+    authors:metadata.authors,venue:metadata.venue,original:metadata.original,'pdf-url':metadata.pdf,'pdf-file':'',
     title:metadata.title, day:metadata.date??today, description:metadata.description,
-    category:metadata.category??(kind==='research'?'科研笔记':'随笔'), tags:(metadata.tags as string[]||[]).join('，'),
-    book:metadata.book, chapter:metadata.chapter??1, kind:key?key.split('/')[0]:kind,
+    category:metadata.category??'随笔', tags:(metadata.tags as string[]||[]).join('，'),
+    book:metadata.book, chapter:metadata.chapter??1, kind,
     featured:metadata.featured, picture:metadata.image, slug:key.split('/').slice(1).join('/'),
     body:match?match[2].replace(/^\r?\n/,''):'',
   };
   for(const [field,v] of Object.entries(values))input(field).value=String(v??'');
+  input('pinned').checked=metadata.pinned===true;
   input('sample').checked=!!metadata.sample;
   el('sample-line').hidden=!metadata.sample;
   input('slug').disabled=!!key;
@@ -168,6 +226,11 @@ export function fillEditor(key:string,raw:string,kind='blog'){
   renderPreview();
 }
 export function switchKind(){
+  el('pin-line').hidden=input('pinned').disabled=!['blog','study','reading'].includes(value('kind'));
+  const paper=value('kind')==='research';
+  const fields=el<HTMLFieldSetElement>('paper-info');
+  fields.hidden=fields.disabled=!paper;
+  input('body').required=!paper;
   const book=value('kind')==='literature';
   el('metadata').hidden=book;
   el('book-info').hidden=!book;
@@ -175,7 +238,11 @@ export function switchKind(){
   for(const field of ['book','chapter'])input(field).disabled=!book;
   input('book').required=input('chapter').required=book;
   input('category').required=!book;
-  if(!originalKey && ['随笔','科研笔记'].includes(value('category')))input('category').value=value('kind')==='research'?'科研笔记':'随笔';
+  const fixed=categories[value('kind')];
+  const category=input('category');
+  if(fixed)category.value=fixed;
+  else if(!originalKey && category.readOnly)category.value='随笔';
+  category.readOnly=!!fixed;
 }
 const formats:Record<string,[string,string,string]>={
   heading:['## ','小标题',''],strong:['**','重点','**'],italic:['*','斜体','*'],
@@ -196,13 +263,35 @@ for(const control of document.querySelectorAll<HTMLButtonElement>('button[data-f
     field.dispatchEvent(new Event('input',{bubbles:true}));
   });
 }
-export function serialize(validate=true) {
-  const key=originalKey||value('kind')+'/'+value('slug');
+export async function paperAttachment():Promise<Change|undefined>{
+  const file=input('pdf-file').files?.[0];
+  if(value('kind')!=='research'||!file)return;
+  if(file.size>10485760||await file.slice(0,5).text()!=='%PDF-')throw Error('请选择不超过 10 MB 的有效 PDF。');
+  const encoded=await new Promise<string>((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+    reader.onerror=()=>reject(Error('读取 PDF 失败。'));
+    reader.readAsDataURL(file);
+  });
+  return {path:'public/media/paper-'+crypto.randomUUID()+'.pdf',binary:true,value:encoded};
+}
+export function serialize(validate=true,attachment?:Change) {
+  const collection=['study','reading'].includes(value('kind'))?'blog':value('kind')==='journal'?'research':value('kind');
+  const key=originalKey||collection+'/'+value('slug');
   if(validate&&!originalKey&&!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value('slug')))throw Error('请用小写英文、数字和短横线填写永久链接名。');
   const header:Metadata={...metadata,title:value('title'),description:value('description'),date:value('day')};
-  if(validate&&(!header.title||!header.description||!value('body')))throw Error('标题、摘要和正文都需要填写。');
+  if(validate&&(!header.title||!header.description||(!value('body')&&value('kind')!=='research')))throw Error('请填写标题、摘要和必填正文。');
+  if(value('kind')==='research'){
+    for(const field of ['authors','venue','original']){
+      if(value(field))header[field]=value(field);else delete header[field];
+    }
+    const pdf=attachment?.path.slice('public/'.length)||value('pdf-url');
+    if(validate&&pdf&&!/^https:\/\/[^\s]+$|^media\/[\w-]+\.pdf$/.test(pdf))throw Error('请填写 HTTPS PDF 直链或上传文件。');
+    if(pdf)header.pdf=pdf;else delete header.pdf;
+  }
   if(validate&&header.draft)throw Error('此文件是草稿，不能直接发布。请在本地核对后处理。');
   if(!validate)header.draft=true;
+  if(collection==='blog'&&input('pinned').checked)header.pinned=true;else delete header.pinned;
   if(input('sample').checked)header.sample=true;else delete header.sample;
   if(value('kind')==='literature'){
     header.book=value('book');
@@ -217,19 +306,27 @@ export function serialize(validate=true) {
   }
   const raw='---\n'+stringify(header,{lineWidth:0})+'---\n\n'+input('body').value.trimEnd()+'\n';
   if(validate&&new Blob([raw]).size>1200000)throw Error('文稿过长，请拆成多个章节。');
-  return {key,raw,title:{key,title:value('title'),day:value('day'),sample:!!header.sample},isNew:!originalKey};
+  return {key,raw,title:{key,title:value('title'),day:value('day'),sample:!!header.sample,category:header.category as string|undefined},isNew:!originalKey};
 }
 
 export function renderPreview(){
   text('article-title',value('title')||'未命名文章');
+  text('paper-preview',value('kind')==='research'?[value('authors'),value('venue'),'摘要\n'+value('description'),value('original'),input('pdf-file').files?.[0]?.name||value('pdf-url')].filter(Boolean).join('\n\n'):'');
   text('article-meta',[value('day'),value('kind')==='literature'?value('book'):value('category')].filter(Boolean).join('　·　'));
   const body=input('body').value;
   text('count',body.replace(/\s+/gu,'').length+' 字');
   const target=el('rendered');
-  target.innerHTML=DOMPurify.sanitize(marked.parse(body,{async:false}),{
-    ALLOWED_TAGS:['p','strong','b','i','em','hr','br','h1','h2','h3','h4','h5','h6','table','thead','tr','td','th','tbody','ol','ul','li','del','sup','sub','pre','code','blockquote','a'],
-    ALLOWED_ATTR:[],ALLOW_DATA_ATTR:false,
+  const fragment=DOMPurify.sanitize(marked.parse(body,{async:false}),{
+    ALLOWED_TAGS:['p','strong','b','i','em','hr','br','h1','h2','h3','h4','h5','h6','table','thead','tr','td','th','tbody','ol','ul','li','del','sup','sub','pre','code','blockquote','a','img'],
+    ALLOWED_ATTR:['alt','src'],RETURN_DOM_FRAGMENT:true,ALLOW_DATA_ATTR:false,
   });
+  if(!fragment){target.replaceChildren();return}
+  for(const image of fragment.querySelectorAll('img')){
+    const path=image.getAttribute('src')||'';
+    if(/^\/media\/[\w-]+\.(png|jpe?g|webp)$/i.test(path))image.src=pendingImages.get(path)??url(path);
+    else image.remove();
+  }
+  target.replaceChildren(fragment);
   renderMath(target,{throwOnError:false,delimiters:[
     {left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}
   ]});

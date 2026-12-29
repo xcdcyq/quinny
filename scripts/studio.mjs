@@ -14,7 +14,8 @@ const origin='http://127.0.0.1:'+port;
 const content='src/content/';
 const profile='src/profile.json';
 const isEntry=path=>/^src\/content\/(blog|research|literature)\/(?!.*(?:_drafts|private|drafts)\/)[\p{L}\d_-]+(?:\/[\p{L}\d_-]+)*\.md$/u.test(path);
-const isPhoto=path=>/^public\/media\/(avatar|cover)\.webp$/.test(path);
+const isPhoto=path=>/^public\/media\/(avatar|cover|inline-[a-f0-9-]{36})\.webp$/.test(path);
+const isPdf=path=>/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(path);
 let revision=randomUUID();
 let busy=false;
 const sessions=new Map();
@@ -57,16 +58,18 @@ async function catalog(){
   return {files,revision};
 }
 async function save(changes){
-  if(!Array.isArray(changes) || !changes.length || changes.length>3) throw Error('Unexpected changes');
+  if(!Array.isArray(changes) || !changes.length) throw Error('Unexpected changes');
   const previous=new Map();
   try{
     for(const {path,value,binary} of changes) {
-      if(typeof path!=='string' || typeof value!=='string' || (binary?!isPhoto(path):path!==profile&&!isEntry(path))) throw Error('Invalid path');
+      if(typeof path!=='string' || typeof value!=='string' || (binary?!isPhoto(path)&&!isPdf(path):path!==profile&&!isEntry(path))) throw Error('Invalid path');
       if(path===profile) JSON.parse(value);
       const dest=resolve(sandbox,path);
       if(!dest.startsWith(sandbox+sep)||previous.has(dest)) throw Error('Invalid target');
       const bytes=Buffer.from(value,binary?'base64':'utf8');
-      if(binary && (bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')) throw Error('Invalid picture');
+      if(isPdf(path)){
+        if(bytes.length>10485760||bytes.toString('ascii',0,5)!=='%PDF-')throw Error('Invalid PDF');
+      } else if(binary && (bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')) throw Error('Invalid picture');
       await mkdir(dirname(dest),{recursive:true});
       previous.set(dest,await readFile(dest).catch(e=>{if(e.code==='ENOENT')return null;throw e}));
       await writeFile(dest,bytes);
@@ -83,7 +86,9 @@ async function save(changes){
   revision=randomUUID();
   return catalog();
 }
-const mime={'.css':'text/css','.html':'text/html; charset=utf-8','.json':'application/json','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
+const mime={'.css':'text/css','.html':'text/html; charset=utf-8','.json':'application/json','.js':'text/javascript','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
+mime['.pdf']='application/pdf';
+mime['.mjs']='text/javascript';
 await prepare();
 await build();
 createServer(async (req,res)=>{
@@ -96,7 +101,7 @@ createServer(async (req,res)=>{
       if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-quinny-preview']!=='1') return send(403);
       res.setHeader('Content-Type','application/json');
       const chunks=[];let total=0;
-      for await(const chunk of req){total+=chunk.length;if(total>6000000) return send(413);chunks.push(chunk)}
+      for await(const chunk of req){total+=chunk.length;if(total>64000000) return send(413);chunks.push(chunk)}
       const data=JSON.parse(Buffer.concat(chunks).toString());
       if(data.action==='login'){
         for(const [key,expiry] of sessions) if(expiry<=Date.now())sessions.delete(key);

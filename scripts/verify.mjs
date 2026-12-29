@@ -40,6 +40,11 @@ try {
   };
   const widths=[1440,1024,768,390,320];
   for (const slug of pages) {
+    if(slug==='research/arrival/') {
+      await page.goto(base+slug);
+      await page.waitForURL(base+'blog/arrival/');
+      continue;
+    }
     await go(slug);
     const links=await page.locator('a[href]').evaluateAll(links=>links.map(a=>a.href));
     for(const link of links) {
@@ -92,7 +97,13 @@ try {
   await page.click('details summary');
   await page.click('details a');
   assert(page.url().includes('#'));
-  await go('research/arrival/');
+  await go('research/');
+  assert.equal(await page.locator('#papers h2').textContent(),'论文');
+  assert.equal(await page.locator('#papers a[href$="/arrival/"]').count(),0);
+  await go('blog/');
+  await page.getByRole('button',{name:'学习笔记',exact:true}).click();
+  await page.click('article:visible a[href$="/blog/arrival/"]');
+  assert.equal(await page.locator('.article-links a').first().textContent().then(s=>s.trim()),'返回博客');
   assert.equal(await page.locator('.katex-display').count(),1);
   assert.equal(await page.locator('.katex-error').count(),0);
   assert.equal(await page.locator('pre.astro-code').count(),2);

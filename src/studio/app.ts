@@ -1,10 +1,11 @@
 import { url, type Profile } from '../site';
+import { paperAttachment } from './forms';
 import { github, localCopy, loadProfile, notePath, localhost, official, repo, isEntry, type Repository, type Snapshot } from './repository';
-import { el, input, button, form, text, bindAppearance, fillProfile, profileChanges, rememberUploads, fillEditor, switchKind, renderPreview, serialize, download, type Title } from './forms';
+import { editorKind, bindInlineImages, inlineChanges, el, input, button, form, text, bindAppearance, fillProfile, profileChanges, rememberUploads, fillEditor, switchKind, renderPreview, serialize, download, type Title } from './forms';
 
 
 const titles:Title[]=JSON.parse(el('library').dataset.titles!);
-const names:Record<string,string>={blog:'博客',research:'科研',literature:'文学'};
+const names=Object.fromEntries(Array.from(el<HTMLSelectElement>('kind').options,o=>[o.value,o.text]));
 let source:Repository;
 let snapshot:Snapshot;
 let profile:Profile;
@@ -81,11 +82,12 @@ function list(){
   }).sort((a,b)=>b.day.localeCompare(a.day));
   for(const entry of data){
     const collection=entry.key.split('/')[0];
-    if(kind&&kind!==collection)continue;
+    const section=editorKind(collection,entry.category);
+    if(kind&&kind!==section&&!(kind==='blog'&&collection==='blog'))continue;
     if(!(entry.title+entry.key).toLowerCase().includes(filter))continue;
     const row=document.createElement('button');
     row.className='entry';
-    for(const [tag,label] of [['time',entry.day],['small',names[collection]],['b',entry.title],['small',entry.sample?'示例':''],['em','编辑']]){
+    for(const [tag,label] of [['time',entry.day],['small',names[section]],['b',entry.title],['small',entry.sample?'示例':''],['em','编辑']]){
       const item=document.createElement(tag);
       item.textContent=label;
       row.append(item);
@@ -175,6 +177,7 @@ function start(){
     fillEditor('','',input('category-filter').value||'blog');
     show('editor');input('title').focus();
   };
+  bindInlineImages();
   input('kind').onchange=switchKind;
   form('editor').oninput=()=>{
     changed();clearTimeout(editorTimer);
@@ -184,12 +187,14 @@ function start(){
   form('editor').onsubmit=async e=>{
     e.preventDefault();
     try{
-      const {key,title,raw,isNew}=serialize();
+      const attachment=await paperAttachment();
+      const {key,title,raw,isNew}=serialize(true,attachment);
       const path=notePath(key);
       if(isNew && Object.hasOwn(snapshot.files,path))throw Error('该链接已存在，请更换永久链接名。');
-      if(!await confirmSave('《'+title.title+'》'))return;
+      const images=inlineChanges(raw);
+      if(!await confirmSave('《'+title.title+'》'+(images.length?'及 '+images.length+' 张插图':'')+(attachment?'和 PDF 全文':'')))return;
       await pending('正在保存文章…',async()=>{
-        snapshot=await source.save([{path,value:raw}],(isNew?'Publish ':'Update ')+key);
+        snapshot=await source.save([{path,value:raw},...images,...(attachment?[attachment]:[])],(isNew?'Publish ':'Update ')+key);
         const index=titles.findIndex(t=>t.key===key);
         if(index===-1)titles.push(title);else titles[index]=title;
         input('filter').value='';input('category-filter').value='';

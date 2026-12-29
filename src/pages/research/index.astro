@@ -1,9 +1,10 @@
 ---
 import Shell from '../../layouts/Shell.astro';
-import NoteList from '../../components/NoteList.astro';
 import {site} from '../../site';
-import {notes} from '../../lib/content';
-const entries = (await notes()).filter(e => e.collection === 'research');
+import {notes, date, href} from '../../lib/content';
+const research = (await notes()).filter(e => e.collection === 'research');
+const logs = research.filter(e => e.data.category === '文献学习日志');
+const papers = research.filter(e => e.data.category !== '文献学习日志');
 ---
 <Shell title="科研" section="research">
   <div class="wrap narrow">
@@ -23,14 +24,50 @@ const entries = (await notes()).filter(e => e.collection === 'research');
         </li>)}
       </ol>
     </section>
-    <section>
-      <div class="heading"><h2>科研笔记</h2><span class="english">Notes</span>{site.showSamples && <span class="sample-note">含示例内容</span>}</div>
-      <NoteList items={entries}/>
+    <section id="papers">
+      <div class="heading"><h2>论文</h2><span class="english" lang="en">Publications</span></div>
+      {papers.map(paper=>(
+        <article>
+          <time datetime={date(paper)}>{date(paper).slice(0,4)}</time>
+          <div>
+            <h3><a href={href(paper)}>{paper.data.title}</a></h3>
+            {paper.data.authors && <p>{paper.data.authors}</p>}
+            {paper.data.venue && <p class="venue">{paper.data.venue}</p>}
+            <div class="links">
+              {paper.data.sample && <span class="sample-note">演示排版 · 非真实论文</span>}
+              <a class="link" href={href(paper)}>摘要与详情</a>
+              {paper.data.pdf && <a class="link" href={href(paper)+'#pdf'}>阅读 PDF</a>}
+              {paper.data.original && <a class="link" href={paper.data.original} target="_blank" rel="noopener noreferrer">原文 ↗</a>}
+            </div>
+          </div>
+        </article>
+      ))}
+      {!papers.length && <p class="empty">暂无公开论文。</p>}
+    </section>
+    <section id="reading-log">
+      <div class="heading"><h2>文献学习日志</h2><span class="english" lang="en">Reading Log</span></div>
+      {logs.map(log=>(
+        <article>
+          <time datetime={date(log)}>{date(log)}</time>
+          <div><h3><a href={href(log)}>{log.data.title}</a></h3><p>{log.data.description}</p></div>
+        </article>
+      ))}
     </section>
   </div>
 </Shell>
 <style>
+  #reading-log { margin-top:48px }
+  #reading-log time { font-size:18px; white-space:nowrap }
+  #reading-log article { grid-template-columns:95px minmax(0,1fr) }
+  @media(max-width:600px){ #reading-log article { grid-template-columns:1fr; gap:6px } }
+  article { display:grid; grid-template-columns: minmax(42px,10%) 1fr; gap:14px; align-items:baseline; padding:24px 0; border-top:1px solid var(--rule); overflow-wrap:anywhere }
+  time { color:var(--green); font:italic 22px var(--latin) }
+  article h3 { font-size:19px; margin-bottom:7px }
+  article p { color:var(--text); font-size:15px }
+  .venue { color:var(--muted) }
+  .links { display:flex; flex-wrap:wrap; gap:6px 22px; align-items:center; margin-top:14px }
   .fields { border-top:1px solid var(--rule); padding:34px 0 50px }
+  .empty { border-top:1px solid var(--rule); padding-top:20px; color:var(--muted); font-size:15px }
   ol { list-style:none; padding:0; display:grid; gap:20px }
   li { display:flex; align-items:baseline; gap:24px }
   li span { font:italic 22px/1.4 var(--latin); color:var(--green) }

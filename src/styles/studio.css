@@ -98,7 +98,8 @@ main { padding-bottom:70px }
 .editor-grid>div>label:first-child { margin-top:0 }
 .tools-line { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:18px; flex-wrap:wrap }
 .tools-line label { margin:0 }
-.formats { display:flex; align-items:center }
+.formats { display:flex; align-items:center; flex-wrap:wrap }
+.formats #insert-image { width:48px; font:inherit; font-size:14px }
 .formats button { font:17px/1.6 var(--latin); height:33px; width:clamp(29px,8.6vw,38px); color:var(--green) }
 .formats button:hover { background:var(--tint) }
 .studio textarea#body { font:17px/1.98 var(--serif); min-height:355px; padding:16px 18px }
