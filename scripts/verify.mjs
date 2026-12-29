@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, sep } from 'node:path';
 import assert from 'node:assert/strict';
+import { verifySea } from './verify-sea.mjs';
 
 const files = (await readdir('dist', {recursive:true})).map(file => file.split(sep).join('/'));
 const pages = files.filter(file => file.endsWith('index.html')).map(file => file.slice(0,-10));
@@ -56,9 +57,24 @@ try {
         return document.documentElement.scrollWidth - innerWidth;
       });
       assert(overflow<=1,slug+' overflows by '+overflow+'px at '+width);
+      if (!slug) {
+        const valid=await page.evaluate(()=>{
+          const portrait=document.querySelector('.author .portrait');
+          const name=document.querySelector('.author h1');
+          const image=portrait.getBoundingClientRect();
+          const intro=document.querySelector('.author .bio p').getBoundingClientRect();
+          const title=name.getBoundingClientRect();
+          return portrait.naturalWidth>0 && getComputedStyle(portrait).borderRadius==='50%'
+            && image.width>0 && Math.abs(image.width-image.height)<1
+            && image.right<=title.left && image.right<=intro.left && title.bottom<=intro.top
+            && parseFloat(getComputedStyle(name).fontSize)<=52;
+        });
+        assert(valid,'Home avatar, title and intro at '+width);
+      }
     }
   }
   console.log(pages.length+' pages x '+widths.length+' widths, local links, anchors & images OK');
+  await verifySea(browser,base);
   await go('');
   await page.click('.menu-mobile');
   await page.click('#navigation a[href$="blog/"]');

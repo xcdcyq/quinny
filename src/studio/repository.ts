@@ -1,0 +1,123 @@
+import type { Profile } from '../site';
+
+export const repo = 'xcdcyq/quinny';
+const ownerId = 165023332;
+export const settings = 'src/profile.json';
+export const localhost = ['127.0.0.1','localhost','[::1]'].includes(location.hostname);
+export const official = location.origin==='https://xcdcyq.github.io' && location.pathname.startsWith('/quinny/admin/');
+export const mediaPath = (name: string) => 'public/media/'+name+'.webp';
+export const notePath = (key:string) => 'src/content/'+key+'.md';
+export type Change = { path:string; value: string; binary?:boolean };
+export interface Snapshot { revision:string; files:Record<string,string> }
+export interface Repository {
+  open():Promise<Snapshot>;
+  read(path:string):Promise<string>;
+  save(changes:Change[], message:string):Promise<Snapshot>;
+  close():void;
+}
+export function isEntry(path:string) {
+  return /^src\/content\/(blog|research|literature)\/(?!.*(?:_drafts|drafts|private)\/)(?!.*\.draft\.md$)[\p{L}\d_/-]+\.md$/u.test(path);
+}
+const conflict = '内容已经在别处更新。请先下载文稿，再刷新页面核对修改。';
+const expired = '登录已失效。请先下载未保存的文稿，再重新登录。';
+
+export function localCopy():Repository {
+  let state:Snapshot;
+  let session='';
+  const api=async (payload:object) => {
+    const reply=await fetch('/__studio', {
+      method:'POST', redirect:'error',
+      headers:{'Content-Type':'application/json','X-Quinny-Preview':'1','X-Studio-Session':session},
+      body:JSON.stringify(payload),
+    });
+    if(reply.status===401) throw new Error(session?expired:'本机 GitHub 登录验证未通过。请检查网络和 gh 的当前账号是否为 xcdcyq。');
+    if(reply.status===409) throw new Error(conflict);
+    if(!reply.ok || !reply.headers.get('content-type')?.includes('application/json')) {
+      throw new Error(reply.status===422?'预览构建失败，旧版本已保留。请检查正文里的图片路径和文章信息。':'未连接本地体验服务。请用 pnpm studio 启动，并从该地址进入。');
+    }
+    return reply.json();
+  };
+  return {
+    async open() {
+      session=(await api({action:'login'})).session;
+      return state=await api({action:'open'});
+    },
+    async read(path) { return (await api({action:'read',path,revision:state.revision})).text; },
+    async save(changes) { return state=await api({action:'save',changes,revision:state.revision}); },
+    close() {
+      if(session) void api({action:'logout'}).catch(()=>{});
+      session=''; state={revision:'',files:{}};
+    }
+  };
+}
+
+export function github(token:string):Repository {
+  let state:Snapshot;
+  let tree:string;
+  const root = '/repos/'+repo;
+  async function request(path:string, method='GET', data?:object) {
+    if(!official || !token) throw new Error('此处不能连接发布账号。');
+    const answer=await fetch('https://api.github.com'+path,{
+      method, redirect:'error', cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer',
+      headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'},
+      body:data?JSON.stringify(data):undefined
+    });
+    if(!answer.ok){
+      if(answer.status===401) throw new Error(expired);
+      if(answer.status===409 || answer.status===422) throw new Error(conflict);
+      if(answer.status===403 || answer.status===404) throw new Error('无法访问仓库。请检查专用令牌是否授权了 quinny 仓库的 Contents 读写权限。');
+      throw new Error('GitHub 暂时没有完成请求，请检查仓库和网络后再试。');
+    }
+    return answer.json();
+  }
+  const head=()=>request(root+'/git/ref/heads/main').then(r=>r.object.sha as string);
+  async function snapshot() {
+    const revision=await head();
+    const commit=await request(root+'/git/commits/'+revision);
+    const result=await request(root+'/git/trees/'+commit.tree.sha+'?recursive=1');
+    if(result.truncated) throw new Error('仓库文件列表不完整，已停止编辑。');
+    tree=commit.tree.sha;
+    const files:Record<string,string>={};
+    for(const item of result.tree) if(item.type==='blob') files[item.path]=item.sha;
+    return state={revision,files};
+  }
+  return {
+    async open(){
+      const identity=await request('/user');
+      if(identity.id!==ownerId || identity.login!==repo.split('/')[0]) throw new Error('这个账号不是本站站主。');
+      const info=await request(root);
+      if(info.owner.id!==ownerId || info.full_name!==repo || !info.permissions?.push || info.archived || info.default_branch!=='main') {
+        throw new Error('站点仓库或写入权限不匹配。');
+      }
+      return snapshot();
+    },
+    async read(path) {
+      const sha=state.files[path];
+      if(!sha) throw new Error('文件不存在，请重新打开。');
+      const blob=await request(root+'/git/blobs/'+sha);
+      if(blob.encoding!=='base64') throw new Error('无法读取该文件。');
+      return new TextDecoder().decode(Uint8Array.from(atob(blob.content), c=>c.charCodeAt(0)));
+    },
+    async save(changes,message) {
+      if(!changes.length || changes.some(c=>c.binary ?
+        ![mediaPath('avatar'),mediaPath('cover')].includes(c.path) : c.path!==settings && !isEntry(c.path))) throw new Error('不支持的文件。');
+      if(await head()!==state.revision) throw new Error(conflict);
+      const files={...state.files};
+      const items=[];
+      for(const change of changes) {
+        const {sha}=await request(root+'/git/blobs','POST',{content:change.value,encoding:change.binary?'base64':'utf-8'});
+        items.push({path:change.path,mode:'100644',type:'blob',sha});
+        files[change.path]=sha;
+      }
+      const next=await request(root+'/git/trees','POST',{base_tree:tree,tree:items});
+      const commit=await request(root+'/git/commits','POST',{message,tree:next.sha,parents:[state.revision]});
+      await request(root+'/git/refs/heads/main','PATCH',{sha:commit.sha,force:false});
+      tree=next.sha;
+      return state={revision:commit.sha,files};
+    },
+    close(){ token=''; state={revision:'',files:{}}; }
+  };
+}
+export async function loadProfile(source:Repository):Promise<Profile>{
+  return JSON.parse(await source.read(settings));
+}

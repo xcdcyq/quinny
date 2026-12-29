@@ -31,7 +31,7 @@ const {Content} = await render(item);
       <span class="progress" aria-hidden="true"></span>
     </nav>
     <header>
-      <div class="meta"><a href={url('literature/')}>{book}</a>{sample && <span>示例小说</span>}</div>
+      <div class="meta"><a href={url('literature/')}>{book}</a>{sample && <span>示例小说</span>}<a class="edit" href={url('admin/?edit='+encodeURIComponent('literature/'+item.id))}>编辑章节</a></div>
       <h1>第{chapter}章　{title}</h1>
       <img src={url('wave.svg')} alt="" width="33" height="25"/>
     </header>
@@ -47,6 +47,7 @@ const {Content} = await render(item);
 </script>
 <style>
   .reading { max-width:700px }
+  :global(.immersive) .edit { display:none }
   .tools { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; background:var(--paper); border-bottom:1px solid var(--rule); padding:10px 0; z-index:2; color:var(--green) }
   .tools div { display:flex; gap:6px }
   .tools button { width:38px; height:38px; font:500 18px/1 var(--latin) }

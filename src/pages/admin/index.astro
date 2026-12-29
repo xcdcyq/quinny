@@ -1,0 +1,224 @@
+---
+import { getCollection } from 'astro:content';
+import { Image, getImage } from 'astro:assets';
+import '@fontsource-variable/eb-garamond';
+import '@fontsource-variable/eb-garamond/wght-italic.css';
+import '@fontsource/noto-serif-sc/400.css';
+import '@fontsource/noto-serif-sc/600.css';
+import 'katex/dist/katex.min.css';
+import '../../styles/site.css';
+import '../../styles/prose.css';
+import '../../styles/studio.css';
+import coast from '../../assets/coast.png';
+import Icon from '../../components/Icon.astro';
+import AuthorProfile from '../../components/AuthorProfile.astro';
+import Seascape from '../../components/Seascape.astro';
+import { defaultAvatar } from '../../lib/avatar';
+import Seal from '../../components/Seal.astro';
+import { site, url } from '../../site';
+import { pictures } from '../../lib/pictures';
+const covers = await Promise.all([
+  {id:'coast',name:'动态灯塔',src:coast},
+  ...Object.entries(pictures).map(([id,p])=>({id,name:p.title,src:p.src})),
+].map(async item=>({...item,preview:(await getImage({src:item.src,width:1000,format:'webp'})).src})));
+const titles=(await Promise.all([getCollection('blog'),getCollection('research'),getCollection('literature')]))
+  .flat().filter(item=>!item.data.draft).map(item=>({
+    key:item.collection+'/'+item.id, title:item.data.title, day:item.data.date.toISOString().slice(0,10),
+    sample:item.data.sample
+  }));
+---
+<!doctype html>
+<html lang="zh-CN" data-tone={site.tone}>
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <meta name="robots" content="noindex,nofollow"/>
+    <meta name="referrer" content="no-referrer"/>
+    {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https://api.github.com; form-action 'none'; base-uri 'none'; object-src 'none'"/>}
+    <link rel="icon" href={url('wave.svg')}/>
+    <title>站主书房 · {site.name}</title>
+  </head>
+  <body class="studio">
+    <header class="studio-top">
+      <div class="wrap">
+        <a class="brand" href={url()}><img src={url('wave.svg')} width="41" height="33" alt=""/>{site.name}</a>
+        <small class="workspace-name">站主书房</small>
+        <div class="top-actions">
+          <a id="visit" href={url()} target="_blank" rel="noopener">查看网站 <Icon name="out" size={15}/></a>
+          <button id="logout" hidden><Icon name="logout" size={17}/>退出</button>
+        </div>
+      </div>
+    </header>
+    <div id="status" role="status" aria-live="polite" hidden></div>
+    <main>
+      <section id="gate" class="wrap">
+        <div class="gate-art">
+          <div class="mast-title">{site.name}<Seal/></div>
+          <Image src={coast} width={1550} alt="灯塔与海岸线"/>
+        </div>
+        <form id="login" autocomplete="off">
+          <div class="heading"><h1>站主登录</h1><span class="english">Sign in</span></div>
+          <p>在这里写文章、修改个人资料和布置首页。</p>
+          <div id="local-info" hidden>
+            <div class="account"><Icon name="owner" size={19}/> xcdcyq <span>本地预览</span></div>
+            <p>使用本机已登录的 GitHub 账号验证身份。所有修改只保存到本地副本，不会更新线上博客。</p>
+          </div>
+          <div id="online-info" hidden>
+            <label for="credential">GitHub 专用令牌</label>
+            <input type="password" id="credential" placeholder="github_pat_…" autocomplete="off" spellcheck="false" autocapitalize="none"/>
+            <p>仅限 xcdcyq 登录。令牌只在当前页面使用，刷新或退出即清除。</p>
+          </div>
+          <button class="primary" id="sign" disabled><span>登录</span><Icon name="right" size={19}/></button>
+          <details id="instructions" hidden>
+            <summary>如何准备专用令牌？</summary>
+            <p>在 GitHub 新建短期 Fine-grained token。仅选 xcdcyq/quinny 仓库，授予 Contents 读写权限。不要使用账号密码或经典令牌。</p>
+            <a class="link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">前往 GitHub 设置 <Icon name="out" size={15}/></a>
+          </details>
+          <noscript>请启用 JavaScript 后使用站主书房。</noscript>
+        </form>
+      </section>
+      <div id="desk" class="wrap" hidden>
+        <nav class="tabs" aria-label="管理栏目">
+          <button id="appearance" aria-pressed="true">首页与资料</button>
+          <button id="writing" aria-pressed="false">文章管理</button>
+          <span id="environment"></span>
+        </nav>
+        <form id="profile">
+          <div class="section-head">
+            <div class="heading"><h1>布置首页</h1><span class="english">Appearance</span></div>
+            <button class="primary save"><Icon name="check" size={17}/><span>保存设置</span></button>
+          </div>
+          <div class="customize">
+            <div class="settings">
+              <div class="portrait-line">
+                <img id="avatar" alt="头像预览" width="68" height="68" src={defaultAvatar} data-default={defaultAvatar}/>
+                <div><h2>个人头像</h2>
+                  <div class="inline-actions"><button type="button" id="pick-avatar">上传头像</button><button type="button" id="reset-avatar">恢复默认头像</button></div>
+                </div>
+                <input type="file" accept="image/jpeg,image/png,image/webp" id="avatar-file" hidden/>
+              </div>
+              <div class="pair">
+                <label>网站名称<input id="name" required maxlength="32"/></label>
+                <label>昵称<input id="nickname" maxlength="32" placeholder="默认使用网站名称"/></label>
+              </div>
+              <label>首页简介<textarea id="intro" rows="3" maxlength="160" required></textarea></label>
+              <fieldset><legend>首页背景</legend>
+                <div class="covers">
+                  {covers.map(item=><button type="button" data-cover={item.id} data-preview={item.preview} aria-pressed="false">
+                    <Image src={item.src} alt="" width={220}/>{item.name}
+                  </button>)}
+                  <button type="button" data-cover="plain" aria-pressed="false"><span class="blank"></span>留白</button>
+                  <button type="button" data-cover="custom" aria-pressed="false"><span class="blank"><Icon name="upload"/></span>自定义</button>
+                </div>
+                <input type="file" accept="image/jpeg,image/png,image/webp" id="cover-file" hidden/>
+                <div class="inline-actions"><button type="button" id="pick-cover">上传背景图</button><button type="button" id="reset-cover">恢复灯塔</button></div>
+                <p class="hint" id="coast-hint">在海岸上移动鼠标或轻触屏幕，可以引导灯光。右下角可暂停动画。</p>
+                <label id="position-label">背景取景位置<input id="position" type="range" min="0" max="100"/></label>
+                <p class="hint">支持 JPG、PNG 和 WebP，单张不超过 12 MB。上传前会在浏览器中缩放并重新编码。</p>
+              </fieldset>
+              <fieldset><legend>页面底色</legend><div class="tones">
+                {[['paper','书页'],['sage','竹青'],['sand','暖沙'],['mist','薄雾']].map(([id,name])=><button type="button" data-tone={id} aria-pressed="false"><i></i>{name}</button>)}
+              </div></fieldset>
+              <details id="more">
+                <summary>关于我与研究方向</summary>
+                <label>学校<input id="university" required maxlength="60"/></label>
+                <label>研究领域<input id="field" required maxlength="90"/></label>
+                <label>研究近况<textarea id="focus" rows="3" required maxlength="300"></textarea></label>
+                <label>研究方向与问题<span class="hint">每行一项，用 ｜ 分隔方向和问题</span><textarea id="interests" rows="6" required></textarea></label>
+                <label>兴趣爱好<input id="hobbies" maxlength="160"/></label>
+                <label>公开邮箱<input id="email" type="email" placeholder="留空则隐藏"/></label>
+                <label>GitHub 主页<input id="github" type="url" pattern="https://github\.com/.+" placeholder="https://github.com/…"/></label>
+              </details>
+              <label class="toggle"><input id="showSamples" type="checkbox"/> 显示示例文章、章节和摄影样图</label>
+              <div class="bottom-actions"><button type="button" class="secondary" id="revert">撤销本次修改</button><button class="primary save"><span>保存设置</span></button></div>
+            </div>
+            <div class="live">
+              <div class="caption"><span><Icon name="eye" size={18}/> 首页预览</span><button id="shade" type="button">切换深色</button></div>
+              <div class="mini" id="mini">
+                <div class="mini-bar"><img src={url('wave.svg')} alt="" id="mini-logo" width="28" height="25"/><b id="mini-brand"></b><small>首页　博客　科研　文学</small></div>
+                <div class="mini-hero">
+                  <Seascape preview/>
+                  <img id="mini-image" alt=""/>
+                  <AuthorProfile preview/>
+                </div>
+                <div class="mini-foot">最近更新 <em>Recent</em><span>精选文章 <em>Selected</em></span></div>
+              </div>
+              <p class="hint">头像和昵称会显示在首页与关于页。导航栏保留海浪标志和网站名称。</p>
+            </div>
+          </div>
+        </form>
+        <section id="library" data-titles={JSON.stringify(titles)} hidden>
+          <div class="section-head">
+            <div class="heading"><h1>文章管理</h1><span class="english">Writing</span></div>
+            <button class="primary" id="create"><Icon name="plus" size={18}/>新建文章</button>
+          </div>
+          <div class="filters">
+            <select id="category-filter" aria-label="选择栏目">
+              <option value="">全部栏目</option><option value="blog">博客</option><option value="research">科研</option><option value="literature">文学</option>
+            </select>
+            <input type="search" id="filter" placeholder="按标题或文件名查找" aria-label="查找文章"/>
+          </div>
+          <div id="entries"></div>
+        </section>
+        <form id="editor" hidden>
+          <div class="section-head">
+            <button type="button" class="link" id="back"><Icon name="left" size={17}/>文章列表</button>
+            <div class="inline-actions">
+              <button type="button" id="download">下载文稿</button>
+              <button class="primary save"><Icon name="check" size={17}/><span>保存文章</span></button>
+            </div>
+          </div>
+          <div class="editor-grid">
+            <div>
+              <label>标题<input id="title" placeholder="写下文章标题" maxlength="120" required/></label>
+              <div class="tools-line">
+                <label for="body">正文</label>
+                <div class="formats" role="group" aria-label="Markdown 排版">
+                  <button type="button" data-format="heading" title="小标题" aria-label="小标题">H₂</button>
+                  <button type="button" data-format="strong" title="加粗" aria-label="加粗"><b>B</b></button>
+                  <button type="button" data-format="italic" title="斜体" aria-label="斜体"><i>I</i></button>
+                  <button type="button" data-format="quote" title="引用" aria-label="引用">“ ”</button>
+                  <button type="button" data-format="list" title="列表" aria-label="列表"><Icon name="list" size={16}/></button>
+                  <button type="button" data-format="math" title="数学公式" aria-label="数学公式">∑</button>
+                  <button type="button" data-format="link" title="链接" aria-label="链接"><Icon name="out" size={16}/></button>
+                </div>
+              </div>
+              <textarea id="body" rows="13" required placeholder="从第一段开始……"></textarea>
+              <p class="hint">支持 Markdown 和数学公式。私人草稿请下载到本机，不要发布到公开仓库。</p>
+              <div class="pair">
+                <label>栏目<select id="kind"><option value="blog">博客</option><option value="research">科研</option><option value="literature">文学</option></select></label>
+                <label>日期<input type="date" id="day" required/></label>
+              </div>
+              <label>永久链接名<input id="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="90" placeholder="例如 tide-at-dawn" title="用小写字母、数字和短横线组成"/></label>
+              <label>摘要<textarea id="description" rows="2" maxlength="500" required></textarea></label>
+              <div id="metadata">
+                <div class="pair"><label>分类<input id="category" maxlength="40" /></label><label>标签<input id="tags" placeholder="海岸，生活"/></label></div>
+                <div class="pair">
+                  <label>精选排序<input type="number" id="featured" placeholder="不精选" min="1" step="1"/></label>
+                  <label>文章配图<select id="picture"><option value="">无</option>{Object.entries(pictures).map(([key,p])=><option value={key}>{p.title}</option>)}</select></label>
+                </div>
+              </div>
+              <div class="pair" id="book-info" hidden>
+                <label>作品名<input id="book" /></label>
+                <label>章节序号<input id="chapter" type="number" min="1" step="1"/></label>
+              </div>
+              <label class="toggle" id="sample-line"><input type="checkbox" id="sample"/>保留示例标记</label>
+            </div>
+            <div class="reading-preview">
+              <div class="caption"><span><Icon name="eye" size={18}/> 正文预览</span><small id="count"></small></div>
+              <h2 id="article-title"></h2>
+              <div class="meta" id="article-meta"></div>
+              <div id="rendered" class="prose"></div>
+            </div>
+          </div>
+          <div class="bottom-actions"><button class="primary save"><span>保存文章</span></button></div>
+        </form>
+      </div>
+    </main>
+    <dialog id="confirm">
+      <h2 id="confirm-title"></h2><p id="confirm-copy"></p>
+      <form method="dialog"><button class="secondary" value="no">取消</button><button class="primary" id="accept" value="yes">确认</button></form>
+    </dialog>
+    <script>import '../../studio/app';</script>
+  </body>
+</html>

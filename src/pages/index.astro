@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
-import coast from '../assets/coast.png';
+import Cover from '../components/Cover.astro';
+import AuthorProfile from '../components/AuthorProfile.astro';
 import Shell from '../layouts/Shell.astro';
 import NoteList from '../components/NoteList.astro';
 import Icon from '../components/Icon.astro';
@@ -13,20 +14,9 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
 ---
 <Shell>
   <section class="front">
-    <div class="wrap hero">
-      <Image class="plate" src={coast} alt="远山与浪花之间，灯塔立在松树掩映的礁岸上" widths={[750,1200,1750,2172]} sizes="(max-width: 700px) 125vw, 76vw" quality={90} loading="eager" fetchpriority="high" />
-      <div class="bio">
-        <h1>{site.name}<svg class="seal" viewBox="0 0 32 36" role="img" aria-label="小篆泉字印">
-          <title>泉 · 小篆</title>
-          <path fill="currentColor" d="M2 1 18 1.3 23 1 30.5 1.5 31 12 30.6 23 31 34 27 35 1.4 34.5 1.8 25 1 12Z"/>
-          <g fill="none" stroke="var(--paper)" stroke-linecap="round" stroke-linejoin="round">
-            <path stroke-width="1.05" d="M3.6 3.8 28.2 4 28.4 32.1 3.9 32.2Z"/>
-            <path stroke-width="1.9" d="M16 6.5v2.8M8 29c2-4.6 3.4-10.4 1.2-14.1C6.4 10.1 12.6 9.3 16 9.3s9.6.8 6.8 5.6C20.6 18.6 22 24.4 24 29M12.2 13.7h7.6M16 13.7v15"/>
-          </g>
-        </svg></h1>
-        <p>{site.intro.map(line => <span>{line}</span>)}</p>
-        <a class="link" href={url('about/')}>关于我 <Icon name="right" size={19}/></a>
-      </div>
+    <div class:list={["wrap hero",{"no-image":site.background==="plain"}]}>
+      <Cover/>
+      <AuthorProfile/>
     </div>
   </section>
   <div class="wrap columns">
@@ -36,6 +26,7 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
         <a class="link" href={url('blog/')}>全部文章 <Icon name="right" size={17}/></a>
       </div>
       <NoteList items={entries.slice(0,5)}/>
+      {!entries.length && <p>下一篇文章正在写作中。</p>}
     </section>
     <aside>
       {selected.length>0 && <section>
@@ -43,7 +34,7 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
         <div class="selection">
           {selected.map(item => (
             <a href={href(item)}>
-              {item.data.image && <Image src={pictures[item.data.image].src} width={250} alt="" quality={88} />}
+              {item.data.image && pictures[item.data.image] && <Image src={pictures[item.data.image].src} width={250} alt="" quality={88} />}
               <div>
                 <h3>{item.data.title}</h3>
                 <div class="meta"><span class="category">{item.data.category}</span><span>{minutes(item)} 分钟阅读</span></div>
@@ -63,20 +54,6 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
 <style>
   .front { overflow:clip }
   .hero { position:relative; display:flex; align-items:center; min-height:clamp(338px,29vw,416px); border-bottom:1px solid var(--rule) }
-  .plate {
-    position:absolute; width:min(81vw,1110px); max-width:none; right:clamp(-176px,-10vw,-80px);
-    bottom:4%; mix-blend-mode:multiply; filter:grayscale(.25) saturate(.88) brightness(1.094);
-    mask-image:linear-gradient(90deg,transparent 0%,#0002 13%,#000 39%,#000 96%,transparent 100%);
-    pointer-events:none;
-  }
-  :global([data-theme="dark"]) .plate { mix-blend-mode:screen; filter:grayscale(1) brightness(1.105) invert(1) sepia(.28) hue-rotate(105deg); opacity:.8 }
-  .bio { position:relative; padding:44px 0 48px }
-  h1 { font:500 clamp(70px,6.6vw,94px)/1.1 var(--latin); letter-spacing:-.048em; margin-left:-.035em; color:#1b3832; display:flex; gap:19px; align-items:center }
-  :global([data-theme="dark"]) h1 { color:var(--ink) }
-  .seal { width:28px; color:var(--red); transform:rotate(-4deg); margin-top:.18em }
-  .bio p { margin:23px 0; font-size:clamp(16px,1.32vw,18px); line-height:2.02; letter-spacing:.025em; color:var(--text) }
-  .bio p span { display:block }
-  .bio .link { font:600 16px/1.6 var(--serif); gap:11px }
   .columns { display:grid; grid-template-columns:1.7fr 1fr; margin-top:43px; gap:0 clamp(36px,4.2vw,64px) }
   aside { border-left:1px solid var(--rule); padding-left:clamp(36px,4.2vw,64px) }
   .selection { border-top:1px solid var(--rule); display:grid; gap:25px; padding-top:26px }
@@ -92,12 +69,10 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
     aside { padding-left:32px }
     .selection a { gap:14px }
     .selection h3 { font-size:16px }
-    .plate { width:86vw; bottom:8%; right:-14vw }
   }
   @media (max-width:900px) {
     .columns { grid-template-columns:1.4fr 1fr; gap:25px }
     aside { padding-left:25px }
-    .plate { width:91vw; right:-14vw; bottom:10%; mask-image:linear-gradient(90deg,transparent 18%,#0002 28%,#000 53%) }
     .selection a { gap:12px }
   }
   @media (max-width:780px) {
@@ -107,16 +82,9 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
     .selection img { max-width:125px }
     .selection h3 { font-size:17px }
     .hero { min-height:300px }
-    .plate { width:103vw; right:-17vw; bottom:6%; mask-image:linear-gradient(90deg,transparent 29%,#0002 37%,#000 58%) }
-    .bio p { font-size:15px }
   }
   @media (max-width:650px) {
-    .hero { display:block; padding-bottom:43vw }
-    .plate { width:135vw; bottom:2.5%; right:-10vw; mask-image:none }
-    .bio { padding:35px 0 0 }
-    h1 { font-size:66px; gap:13px }
-    .seal { width:22px }
-    .bio p { margin:16px 0; font-size:clamp(13px,3.86vw,16px); letter-spacing:0 }
-    .bio .link { font-size:14px }
+    .hero { display:block; padding-bottom:calc(47vw + 8px) }
+    .hero.no-image { min-height:0; padding-bottom:32px }
   }
 </style>

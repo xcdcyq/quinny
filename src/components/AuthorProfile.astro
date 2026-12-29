@@ -1,0 +1,88 @@
+---
+import { avatar } from '../lib/avatar';
+import { nickname, site, url } from '../site';
+import Icon from './Icon.astro';
+import Seal from './Seal.astro';
+
+interface Props { preview?: boolean }
+const { preview = false } = Astro.props;
+const Heading = preview ? 'strong' : 'h1';
+// Offer mobile browsers word boundaries without shipping a tokenizer to the client.
+const intro = site.intro.join('\n');
+const words = Array.from(new Intl.Segmenter('zh-CN', { granularity: 'word' }).segment(intro));
+---
+<div class:list={['author', { miniature: preview }]}>
+  <img class="portrait" id={preview ? 'mini-avatar' : undefined} src={avatar} alt="" width="136" height="136" />
+  <div class="bio">
+    <Heading class="nickname"><span id={preview ? 'mini-name' : undefined}>{nickname}</span><Seal/></Heading>
+    <p id={preview ? 'mini-intro' : undefined}>{words.map(({segment, isWordLike}, index) => <>{index > 0 && isWordLike && <wbr/>}{segment}</>)}</p>
+    {preview
+      ? <span class="about">关于我 <Icon name="right"/></span>
+      : <a class="about link" href={url('about/')}>关于我 <Icon name="right"/></a>}
+  </div>
+</div>
+<style>
+  .author {
+    --size:clamp(96px, 9.8vw, 136px);
+    --space:clamp(20px, 2.2vw, 32px);
+    --title:clamp(40px, 3.8vw, 52px);
+    --copy:clamp(15px, 1.28vw, 17px);
+    --more:15px;
+    position:relative;
+    width: min(100%, calc(var(--size) + var(--space) + 21em));
+    display:grid;
+    grid-template-columns:var(--size) minmax(0,1fr);
+    align-items:center;
+    gap:var(--space);
+    padding:2.5em 0;
+    font-size:var(--copy);
+    overflow-wrap:anywhere;
+  }
+  .portrait {
+    width:100%;
+    aspect-ratio:1;
+    border-radius:50%;
+    object-fit:cover;
+    background:var(--tint);
+    outline:1px solid rgb(34 46 42 / 12%);
+    outline-offset:-1px;
+  }
+  .nickname {
+    display:flex;
+    align-items:center;
+    gap:.25em;
+    font:530 var(--title)/1.14 var(--latin),var(--serif);
+    color:#1b3832;
+    letter-spacing:-.035em;
+  }
+  .nickname span { min-width:0; text-wrap:balance }
+  .nickname :global(.seal) { flex:none; width:.4em; color:var(--red); transform:rotate(-4deg); margin:.1em 0 0 }
+  .bio p { white-space:pre-line; color:var(--text); margin:.85em 0 .95em; line-height:1.95; letter-spacing:.015em; text-wrap:pretty }
+  .bio .about { font:600 var(--more)/1.6 var(--serif); gap:.65em; color:var(--green); display:inline-flex; align-items:center }
+  .about :global(svg) { width:1.18em; height:1.18em }
+  :global([data-theme="dark"]) .nickname { color:var(--ink) }
+  @media (max-width:900px) {
+    .author { --size:clamp(80px,11vw,96px); --space:18px; --title:38px; --more:14px; --copy:14px }
+  }
+  @media (max-width:650px) {
+    .author {
+      --size:clamp(68px,21vw,100px);
+      --space:clamp(14px,4vw,22px);
+      --title:clamp(33px,9vw,41px);
+      --copy:clamp(14px,3.85vw,16px);
+      width:100%; padding:2.3em 0 0;
+      align-items:start;
+    }
+    .portrait { margin-top:.35em }
+    .bio p { margin:.65em 0; line-height:1.85; letter-spacing:0 }
+  }
+  @media (max-width:480px) {
+    .author:not(.miniature) .bio p { white-space:normal; word-break:keep-all; text-wrap:balance }
+  }
+  .author.miniature {
+    --size:11cqw; --space:2.4cqw; --title:4.6cqw; --more:1.65cqw; --copy:1.75cqw;
+    width:56%; padding:5cqw 0; align-items:center;
+  }
+  .miniature .portrait { margin:0 }
+  .miniature .bio p { white-space:pre-line; margin:.85em 0 .95em; color:var(--ink) }
+</style>

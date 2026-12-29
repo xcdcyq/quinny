@@ -1,8 +1,35 @@
 # Quinny 个人博客
 
-[访问网站](https://xcdcyq.github.io/quinny/) · [发布记录](https://github.com/xcdcyq/quinny/actions) · [网站配置](src/site.ts)
+[访问网站](https://xcdcyq.github.io/quinny/) · [发布记录](https://github.com/xcdcyq/quinny/actions) · [网站配置](src/profile.json)
 
-这是一个用 Astro 和 Markdown 构建的静态博客。登录 GitHub 就能在网页里更新，不用登录博客，也不用每次都在电脑上运行命令。仓库是公开的，提交前请确认正文、配图和文件名都可以公开。
+博客由 Astro 和 Markdown 构建，访客直接阅读。站主可以在网页里编辑，也可以照旧在 GitHub 修改文件。仓库是公开的，发布前请确认文字、图片和联系方式都可以公开。
+
+## 先在本机体验
+
+打开 [站主书房](http://127.0.0.1:4322/admin/)，点击 **使用本机 GitHub 登录**。预览服务通过本机 GitHub CLI 只读核对站主的账号编号，不向浏览器传递 CLI 的令牌。此方式信任当前电脑已登录的 GitHub 账号，请勿在多人共用的电脑上保持服务运行。
+
+1. **首页与资料** 可以上传头像、填写昵称、选择首页背景和切换底色。头像会居中裁切，显示在首页昵称左侧和关于页。未上传时使用西湖小舟图。昵称留空会沿用网站名称，导航栏始终显示海浪标志和站名。展开“关于我与研究方向”可修改介绍和公开联系方式。
+2. **文章管理** 可以按栏目查找标题，编辑或新建博客、科研笔记和小说章节。正文工具栏可插入小标题、引用、列表、链接与公式。阅读页的“编辑文章”或“编辑章节”也能进入对应文稿。
+3. 点击 **保存到本地**，确认后等候几秒，点击 **查看效果**。临时正文不自动保存，长文建议用 **下载文稿** 保留一份 Markdown 草稿。
+
+本地体验副本保存在 `review/studio-4322/`，已被 Git 忽略。刷新后修改仍在，不会自动同步到项目源文件或公开仓库。请勿把整个副本上传。若需保留试写的文章，请下载文稿。重新启动时在项目根目录运行 `pnpm.cmd studio`，需要 Node.js 24、本机已安装的依赖及已登录 xcdcyq 的 GitHub CLI。普通 `pnpm.cmd dev` 仅供前台开发。更换端口启动可以创建新的预览副本。
+
+## 首页的动态灯塔
+
+在站主书房的「首页与资料」中选择「动态灯塔」就能预览。首页上移动鼠标或轻触海岸，灯光会转向指针。移出首页插画区域或等轻触结束几秒后，灯室会自动扫过海面。切换到深色模式可以看夜景。照片、自定义背景和留白都不播放动画。
+
+画面右下角的按钮可以暂停或继续，暂停选择只保存在访客自己的浏览器。启用系统的「减少动态效果」后，画面默认静止。滚动离开画面或切到别的标签页时会暂停绘制。禁用 JavaScript 时仍会显示原版海岸插画。
+
+原画和动画共用同一套坐标。更换灯塔原画时，请同步检查 `src/components/Seascape.astro` 的遮罩、`src/lib/sea/sky.ts` 的灯室位置和 `src/lib/sea/surf.ts` 的海岸轮廓。交互、动画时钟和暂停逻辑在 `src/lib/sea/scene.ts`。
+
+## 正式版的站主登录
+
+此版本部署后，在站点右上角点人像图标或页脚“站主管理”。仅在确认浏览器地址是 `https://xcdcyq.github.io/quinny/admin/` 时输入令牌。本地预览不需要它。
+
+1. 在 [GitHub 专用令牌设置](https://github.com/settings/personal-access-tokens/new) 创建短期 Fine-grained token。资源所有者选 xcdcyq，仓库使用 **Only select repositories**，仅选 **quinny**，仓库权限选 **Contents → Read and write**。请勿添加其他仓库或管理权限。[GitHub 官方说明](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+2. 在正式站点的登录框输入专用令牌。网页核对账号编号和仓库信息，操作权限由 GitHub 验证。令牌只在当前页面内存使用，刷新或退出后需重新登录。不要把令牌放入文章、仓库、网址或聊天记录。
+3. **保存并发布** 会提交到公开的 main 分支并触发 GitHub Actions。提交后请查看构建状态，构建成功才会更新访问页面。图片会重新编码为 WebP。更换头像或恢复背景不会抹去旧版文件的 Git 历史。
+4. 如果出现版本冲突，先下载文稿、记下设置，再刷新重新登录，核对最新版本。未完成或私人的文章请只保存在本机。需要撤销令牌时，前往 [GitHub 设置](https://github.com/settings/personal-access-tokens)。
 
 ## 在网页上发布一篇博客
 
@@ -36,14 +63,14 @@ tags: [海岸, 生活]
 
 | 想改什么 | 在哪里改 |
 | --- | --- |
-| 名字、首页介绍、研究兴趣、邮箱和 GitHub 链接 | [src/site.ts](src/site.ts) 中的 `name`、`intro`、`interests`、`focus`、`email`、`github`。留空的联系方式不显示 |
-| 隐藏全部示例文章、章节和画廊样图 | 把 [src/site.ts](src/site.ts) 的 `showSamples: true` 改为 `showSamples: false`。建议先写好自己的内容。自己写的文章不要加 `sample: true` |
+| 名字、首页介绍、研究兴趣、邮箱和 GitHub 链接 | [src/profile.json](src/profile.json) 中的 `name`、`intro`、`interests`、`focus`、`email`、`github`。留空的联系方式不显示 |
+| 隐藏全部示例文章、章节和画廊样图 | 在管理页取消勾选“显示示例文章、章节和摄影样图”，或把 [src/profile.json](src/profile.json) 中的 `"showSamples": true` 改为 `"showSamples": false`。建议先写好自己的内容。 |
 | 编辑已有随笔 | 在 [博客目录](src/content/blog) 打开对应的 `.md` 文件 |
 | 发表科研笔记 | 复制 [科研模板](templates/research.md)，在 [科研目录](src/content/research) 新建 `.md` 文件。支持 KaTeX、Python、MATLAB 和表格 |
 | 发表已决定公开的小说章节 | 复制 [章节模板](templates/chapter.md)，在 [文学目录](src/content/literature) 新建 `.md`。同一作品使用相同的 `book`，`chapter` 从 1 递增 |
 | 新增画廊图片 | [照片与图注模板](templates/photo.md) |
 | 调整关于页面和研究方向说明 | [关于](src/pages/about.astro) 和 [科研](src/pages/research/index.astro) |
-| 更换首页插画或印章 | [插画](src/assets/coast.png) 与 [首页](src/pages/index.astro) 中的 `svg.seal` |
+| 更换首页插画或印章 | [插画](src/assets/coast.png) 与 [印章](src/components/Seal.astro) |
 
 ## 给文章插图或添加 PDF
 

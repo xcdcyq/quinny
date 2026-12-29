@@ -1,0 +1,244 @@
+import { url, type Profile } from '../site';
+import { mediaPath, settings, type Change } from './repository';
+import { parse, stringify } from 'yaml';
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
+import renderMath from 'katex/contrib/auto-render';
+
+export const el = <T extends HTMLElement=HTMLElement>(id:string) => document.getElementById(id) as T;
+export const input = (id:string) => el<HTMLInputElement>(id);
+export const button = (id:string) => el<HTMLButtonElement>(id);
+const img = (id:string)=>el<HTMLImageElement>(id);
+export const text=(id:string,value:string) => {el(id).textContent=value};
+export const form=(id:string)=>el<HTMLFormElement>(id);
+const value=(id:string)=>input(id).value.trim();
+const split=(value:string,pattern:RegExp)=>value.split(pattern).map(s=>s.trim()).filter(Boolean);
+const fields=['name','field','university','focus','email','github','hobbies'] as const;
+let media:Record<string,string>={};
+const savedMedia=new Map<string,string>();
+function mediaUrl(path:string){return savedMedia.get(path)??url(path)}
+export function rememberUploads(data:Profile){
+  if(media.avatar && data.avatar) savedMedia.set(data.avatar, media.avatar);
+  if(media.cover && data.background==='custom') savedMedia.set(data.custom,media.cover);
+}
+let background:string, tone:string;
+let showPortrait=false;
+let initial:Profile;
+export function fillProfile(data:Profile){
+  initial=data;
+  input('nickname').value=data.nickname??'';
+  for(const key of fields)input(key).value=data[key];
+  input('intro').value=data.intro.join('\n');
+  input('interests').value=data.interests.map((s,i)=>[s,data.questions[i]].filter(Boolean).join(' ｜ ')).join('\n');
+  input('showSamples').checked=data.showSamples;
+  input('position').value=String(data.position);
+  media={};
+  showPortrait=!!data.avatar;
+  background=data.background;
+  tone=data.tone;
+  refresh();
+}
+function syncButtons(attr:string,chosen:string){
+  for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-'+attr+']')) {
+    b.setAttribute('aria-pressed',String(b.dataset[attr]===chosen));
+  }
+}
+function refresh(){
+  text('mini-name',value('nickname')||value('name'));
+  text('mini-brand',value('name'));
+  text('mini-intro',value('intro'));
+  const portrait=showPortrait?(media.avatar||mediaUrl(initial.avatar)):img('avatar').dataset.default!;
+  img('avatar').src=portrait;
+  img('mini-avatar').src=portrait;
+  el('mini').dataset.tone=tone;
+  syncButtons('cover',background);
+  syncButtons('tone',tone);
+  const source=[...document.querySelectorAll<HTMLButtonElement>('button[data-cover]')].find(b=>b.dataset.cover===background);
+  const cover=img('mini-image');
+  el('mini').querySelector<HTMLElement>('[data-sea]')!.hidden=background!=='coast';
+  el('coast-hint').hidden=background!=='coast';
+  cover.hidden=background==='plain'||background==='coast';
+  if(!cover.hidden) cover.src=background==='custom'?(media.cover||mediaUrl(initial.custom)):source?.dataset.preview||'';
+  cover.style.objectPosition='50% '+input('position').value+'%';
+  el('position-label').hidden=background==='coast'||background==='plain';
+}
+async function compress(file:File,portrait:boolean){
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024) throw Error('请选择不超过 12 MB 的 JPG、PNG 或 WebP 图片。');
+  const source=await createImageBitmap(file).catch(()=>{throw Error('图片读取失败，请换一个文件。')});
+  try {
+    const {width:w,height:h}=source;
+    if(w*h>64000000)throw Error('图片像素过多，请先缩小。');
+    const width=portrait?Math.min(w,h):w;
+    const height=portrait?width:h;
+    const scale=Math.min(1,(portrait?360:1920)/Math.max(width,height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(width*scale));
+    canvas.height=Math.max(1,Math.round(height*scale));
+    canvas.getContext('2d')!.drawImage(source,(w-width)/2,(h-height)/2,width,height,0,0,canvas.width,canvas.height);
+    const data=canvas.toDataURL('image/webp',.86);
+    if(!data.startsWith('data:image/webp;')||data.length>4300000) throw Error('当前浏览器无法完成图片压缩，请换用 Chrome 或缩小图片。');
+    return data;
+  } finally {source.close()}
+}
+export function bindAppearance(change:()=>void,error:(e:unknown)=>void){
+  const update=()=>{refresh();change()};
+  form('profile').oninput=event=>{if((event.target as HTMLInputElement).type!=='file')update()};
+  for (const name of ['avatar','cover']) {
+    const picker=input(name+'-file');
+    button('pick-'+name).onclick=()=>picker.click();
+    picker.onchange=async()=>{
+      const file=picker.files?.[0];picker.value='';
+      if(!file)return;
+      form('profile').inert=true;
+      try {
+        media[name]=await compress(file,name==='avatar');
+        if(name==='avatar') showPortrait=true; else background='custom';
+        update();
+      } catch(e){error(e)}
+      finally {form('profile').inert=false}
+    };
+  }
+  button('reset-avatar').onclick=()=>{delete media.avatar;showPortrait=false;update()};
+  button('reset-cover').onclick=()=>{delete media.cover;background='coast';update()};
+  for(const b of document.querySelectorAll<HTMLButtonElement>('button[data-cover]')) b.onclick=()=>{
+    const id=b.dataset.cover!;
+    if(id==='custom'&&!media.cover&&!initial.custom)input('cover-file').click();
+    else {background=id;update()}
+  };
+  for(const b of document.querySelectorAll<HTMLButtonElement>('button[data-tone]')) b.onclick=()=>{
+    tone=b.dataset.tone!;update();
+  };
+  button('shade').onclick=()=>{
+    const dark=el('mini').dataset.theme!=='dark';
+    el('mini').dataset.theme=dark?'dark':'light';
+    text('shade',dark?'切换浅色':'切换深色');
+  };
+}
+export function profileChanges(){
+  const data={...initial};
+  data.nickname=value('nickname');
+  for(const key of fields) data[key]=value(key);
+  if(!data.name||!data.university||!data.field||!data.focus)throw Error('请补全网站名称和研究资料。');
+  if(data.github && !/^https:\/\/github\.com\/[\w-]+\/?$/.test(data.github))throw Error('请填写 GitHub 个人主页完整网址。');
+  data.intro=split(value('intro'),/\n/);
+  if(!data.intro.length)throw Error('请填写首页简介。');
+  const topics=split(value('interests'),/\n/).map(line=>line.split(/[|｜]/).map(s=>s.trim()));
+  if(!topics.length||topics.some(line=>!line[0]))throw Error('请填写研究方向。');
+  data.interests=topics.map(line=>line[0]);
+  data.questions=topics.map(line=>line.slice(1).join('｜'));
+  data.showSamples=input('showSamples').checked;
+  data.tone=tone;
+  data.position=Number(input('position').value);
+  data.background=background;
+  const changes:Change[]=[];
+  if(!showPortrait)data.avatar='';
+  for(const [key,file] of Object.entries(media)){
+    if(key==='cover'&&background!=='custom')continue;
+    const path=mediaPath(key);
+    changes.push({path,value:file.split(',')[1],binary:true});
+    data[key==='avatar'?'avatar':'custom']=path.slice('public/'.length)+'?v='+Date.now();
+  }
+  changes.push({path:settings,value:JSON.stringify(data,null,2)+'\n'});
+  return {changes,data};
+}
+export type Title = {key:string;title:string;day:string;sample:boolean};
+type Metadata=Record<string,unknown>;
+let metadata:Metadata={};
+let originalKey='';
+export function fillEditor(key:string,raw:string,kind='blog'){
+  originalKey=key;
+  const match=raw.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/);
+  if(key&&!match)throw Error('无法识别文章头部，保留原文件。');
+  metadata=match ? parse(match[1],{maxAliasCount:10}) : {};
+  const now=new Date();
+  const today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const values:Metadata={
+    title:metadata.title, day:metadata.date??today, description:metadata.description,
+    category:metadata.category??(kind==='research'?'科研笔记':'随笔'), tags:(metadata.tags as string[]||[]).join('，'),
+    book:metadata.book, chapter:metadata.chapter??1, kind:key?key.split('/')[0]:kind,
+    featured:metadata.featured, picture:metadata.image, slug:key.split('/').slice(1).join('/'),
+    body:match?match[2].replace(/^\r?\n/,''):'',
+  };
+  for(const [field,v] of Object.entries(values))input(field).value=String(v??'');
+  input('sample').checked=!!metadata.sample;
+  el('sample-line').hidden=!metadata.sample;
+  input('slug').disabled=!!key;
+  input('kind').disabled=!!key;
+  switchKind();
+  renderPreview();
+}
+export function switchKind(){
+  const book=value('kind')==='literature';
+  el('metadata').hidden=book;
+  el('book-info').hidden=!book;
+  for(const field of ['category','tags','featured','picture'])input(field).disabled=book;
+  for(const field of ['book','chapter'])input(field).disabled=!book;
+  input('book').required=input('chapter').required=book;
+  input('category').required=!book;
+  if(!originalKey && ['随笔','科研笔记'].includes(value('category')))input('category').value=value('kind')==='research'?'科研笔记':'随笔';
+}
+const formats:Record<string,[string,string,string]>={
+  heading:['## ','小标题',''],strong:['**','重点','**'],italic:['*','斜体','*'],
+  quote:['> ','引文',''],list:['- ','列表项',''],math:['$','x^2','$'],link:['[','链接文字','](https://)']
+};
+for(const control of document.querySelectorAll<HTMLButtonElement>('button[data-format]')){
+  control.addEventListener('click',()=>{
+    const field=el<HTMLTextAreaElement>('body');
+    const {selectionStart:start,selectionEnd:end}=field;
+    const mode=control.dataset.format!;
+    const [left,placeholder,right]=formats[mode];
+    const selection=field.value.slice(start,end)||placeholder;
+    const newline=['heading','list','quote'].includes(mode)&&start>0&&field.value[start-1]!=='\n';
+    const before=(newline?'\n':'')+left;
+    field.focus();
+    field.setRangeText(before+selection+right,start,end);
+    field.setSelectionRange(start+before.length,start+before.length+selection.length);
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+}
+export function serialize(validate=true) {
+  const key=originalKey||value('kind')+'/'+value('slug');
+  if(validate&&!originalKey&&!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value('slug')))throw Error('请用小写英文、数字和短横线填写永久链接名。');
+  const header:Metadata={...metadata,title:value('title'),description:value('description'),date:value('day')};
+  if(validate&&(!header.title||!header.description||!value('body')))throw Error('标题、摘要和正文都需要填写。');
+  if(validate&&header.draft)throw Error('此文件是草稿，不能直接发布。请在本地核对后处理。');
+  if(!validate)header.draft=true;
+  if(input('sample').checked)header.sample=true;else delete header.sample;
+  if(value('kind')==='literature'){
+    header.book=value('book');
+    header.chapter=Number(value('chapter'));
+    if(validate&&!header.book)throw Error('请填写作品名。');
+  } else {
+    header.category=value('category');
+    if(validate&&!header.category)throw Error('请填写文章分类。');
+    header.tags=split(value('tags'),/[,，、]/);
+    if(value('featured'))header.featured=Number(value('featured'));else delete header.featured;
+    if(value('picture'))header.image=value('picture');else delete header.image;
+  }
+  const raw='---\n'+stringify(header,{lineWidth:0})+'---\n\n'+input('body').value.trimEnd()+'\n';
+  if(validate&&new Blob([raw]).size>1200000)throw Error('文稿过长，请拆成多个章节。');
+  return {key,raw,title:{key,title:value('title'),day:value('day'),sample:!!header.sample},isNew:!originalKey};
+}
+
+export function renderPreview(){
+  text('article-title',value('title')||'未命名文章');
+  text('article-meta',[value('day'),value('kind')==='literature'?value('book'):value('category')].filter(Boolean).join('　·　'));
+  const body=input('body').value;
+  text('count',body.replace(/\s+/gu,'').length+' 字');
+  const target=el('rendered');
+  target.innerHTML=DOMPurify.sanitize(marked.parse(body,{async:false}),{
+    ALLOWED_TAGS:['p','strong','b','i','em','hr','br','h1','h2','h3','h4','h5','h6','table','thead','tr','td','th','tbody','ol','ul','li','del','sup','sub','pre','code','blockquote','a'],
+    ALLOWED_ATTR:[],ALLOW_DATA_ATTR:false,
+  });
+  renderMath(target,{throwOnError:false,delimiters:[
+    {left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}
+  ]});
+}
+export function download(){
+  const {raw}=serialize(false);
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([raw],{type:'text/markdown;charset=utf-8'}));
+  link.download=(value('slug')||'untitled')+'.draft.md';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+}

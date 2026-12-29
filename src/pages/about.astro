@@ -1,15 +1,17 @@
 ---
 import Shell from '../layouts/Shell.astro';
-import {site, url} from '../site';
+import {nickname, site, url} from '../site';
+import {avatar} from '../lib/avatar';
 import Icon from '../components/Icon.astro';
 ---
 <Shell title="关于" section="about">
   <article class="wrap narrow">
     <div class="intro"><h1>关于 <span class="english">About</span></h1></div>
     <section>
-      <h2>你好，我是 {site.name}。</h2>
-      <p>我在{site.university}读书。{site.intro[1]}</p>
-      <p>我的研究方向涉及海岸工程和流体力学。{site.focus}</p>
+      <img class="portrait" alt={nickname+' 的头像'} src={avatar} width="104" height="104"/>
+      <h2>你好，我是 {nickname}。</h2>
+      <p>我在{site.university}读书。{site.intro.slice(1).join('')}</p>
+      <p>我的研究方向涉及{site.field}。{site.focus}</p>
       <a href={url('research/')} class="link">研究方向与笔记 <Icon name="right" size={16}/></a>
     </section>
     <section>
@@ -28,9 +30,10 @@ import Icon from '../components/Icon.astro';
   </article>
 </Shell>
 <style>
+  .portrait { float:right; margin:0 0 14px 18px; width:min(22vw,104px); aspect-ratio:1; border-radius:50%; object-fit:cover }
   article { max-width:740px }
   section { border-top:1px solid var(--rule); padding:36px 0 }
-  h2 { font-size:24px; margin-bottom:20px }
+  h2 { font-size:24px; margin-bottom:20px; overflow-wrap:anywhere }
   p { color:var(--text); line-height:2; font-size:17px; margin:15px 0 }
   .link { margin-right:24px }
 </style>

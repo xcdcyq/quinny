@@ -9,7 +9,7 @@ const entries = (await notes()).filter(e => e.collection === 'research');
   <div class="wrap narrow">
     <div class="intro">
       <h1>科研 <span class="english">Research</span></h1>
-      <p>{site.university} · 海岸工程与流体力学</p>
+      <p>{site.university} · {site.field}</p>
     </div>
     <section class="fields">
       <div class="heading"><h2>研究方向</h2><span class="english">Interests</span></div>
@@ -18,7 +18,7 @@ const entries = (await notes()).filter(e => e.collection === 'research');
           <span>0{i+1}</span>
           <div>
             <h3>{interest}</h3>
-            <p>{['长波从外海向近岸传播时，水深变化如何影响波形？','如何利用一系列水位观测，识别涌波前缘的传播过程？','不同形状的巨石在波浪冲击下，何时会发生滑移或翻滚？'][i]}</p>
+            <p>{site.questions[i]}</p>
           </div>
         </li>)}
       </ol>

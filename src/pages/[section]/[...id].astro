@@ -31,7 +31,8 @@ const label = section === 'research' ? '科研' : '博客';
   <div class="wrap sheet">
     <article>
       <header>
-        <a href={url(section+'/')} class="link"><Icon name="left" size={17}/> 返回{label}</a>
+        <div class="article-links"><a href={url(section+'/')} class="link"><Icon name="left" size={17}/> 返回{label}</a>
+        <a class="link" href={url('admin/?edit='+encodeURIComponent(item.collection+'/'+item.id))}><Icon name="pencil" size={15}/>编辑文章</a></div>
         <h1>{title}</h1>
         <div class="meta">
           <time datetime={date(item)}>{date(item).replaceAll('-','.')}</time>
@@ -62,6 +63,8 @@ const label = section === 'research' ? '科研' : '博客';
   </div>
 </Shell>
 <style>
+  .article-links { display:flex; align-items:center; justify-content:space-between }
+  .article-links a+a { color:var(--muted); font-size:13px }
   .sheet { max-width:1010px; display:grid; grid-template-columns:minmax(0,700px) minmax(160px,1fr); gap:8%; padding-top:54px }
   header { padding-bottom:28px; margin-bottom:34px; border-bottom:1px solid var(--rule) }
   h1 { margin:26px 0 18px; font-size:clamp(29px,3vw,39px); letter-spacing:.02em }

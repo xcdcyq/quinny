@@ -1,0 +1,68 @@
+---
+import { Image } from 'astro:assets';
+import coast from '../assets/coast.png';
+interface Props { preview?: boolean }
+const { preview = false } = Astro.props;
+---
+<div data-sea class:list={['seascape', { compact: preview }]} hidden={preview}>
+  <Image class="land" src={coast} alt="远山与浪花之间，灯塔立在松树掩映的礁岸上"
+    widths={[750,1200,1750,2172]} sizes={preview ? '510px' : '(max-width: 650px) 135vw, (min-width: 1370px) 1110px, 88vw'}
+    quality={90} loading={preview ? 'lazy' : 'eager'} fetchpriority={preview ? 'auto' : 'high'}/>
+  <canvas width="1086" height="362" aria-hidden="true"></canvas>
+  <button class="motion" type="button" hidden aria-label="暂停海岸动画">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path class="stop" d="M5.7 4H8v12H5.7zM12 4h2.3v12H12z"/>
+      <path class="play" d="M6 3.8 16 10 6 16.2z"/>
+    </svg>
+  </button>
+</div>
+<script>
+  import { mountSea } from '../lib/sea/scene';
+  document.querySelectorAll<HTMLElement>('[data-sea]').forEach(mountSea);
+</script>
+<style>
+  .seascape {
+    --extent:min(81vw,1110px); --right:clamp(-176px,-10vw,-80px); --bottom:4%;
+    --fade:linear-gradient(90deg,transparent 14%,#0001 29%,#000 49%,#000 96%,transparent 100%);
+    --sky:linear-gradient(transparent,#000 5%,#000 95%,transparent);
+    position:absolute; inset:0; pointer-events:none;
+  }
+  .land,canvas {
+    width:var(--extent); position:absolute; max-width:none; height:auto; aspect-ratio:3;
+    right:var(--right); bottom:var(--bottom);
+    mask-image:var(--fade),var(--sky);
+    mask-composite:intersect;
+  }
+  .land { mix-blend-mode:multiply; filter:grayscale(.22) saturate(.9) brightness(1.094) }
+  :global([data-theme="dark"]) .land {
+    mix-blend-mode:screen; filter:grayscale(1) brightness(1.105) invert(1) sepia(.28) hue-rotate(105deg); opacity:.8;
+  }
+  /* The original three birds are visible only in the static fallback. */
+  [data-drawn] .land {
+    mask-image:var(--fade),var(--sky),radial-gradient(ellipse 5% 6% at 45.5% 31.5%,transparent 87%,#000 100%);
+  }
+  .motion {
+    position:absolute; bottom:3px; right:0; width:40px; height:40px; pointer-events:auto;
+    color:var(--ink); opacity:.74; border-radius:50%; isolation:isolate;
+  }
+  .motion::before {
+    content:""; position:absolute; inset:6px; background:var(--paper); opacity:.78; border-radius:50%; z-index:-1;
+  }
+  .motion:hover,.motion:focus-visible { opacity:1; color:var(--green) }
+  [data-paused] .stop,.seascape:not([data-paused]) .play { display:none }
+  @media (max-width:1100px) {
+    .seascape { --extent:86vw; --bottom:8%; --right:-14vw }
+  }
+  @media (max-width:900px) {
+    .seascape { --extent:91vw; --bottom:10%; --right:-14vw; --fade:linear-gradient(90deg,transparent 22%,#0001 34%,#000 57%) }
+  }
+  @media (max-width:780px) {
+    .seascape { --extent:103vw; --right:-17vw; --bottom:6%; --fade:linear-gradient(90deg,transparent 36%,#0001 48%,#000 69%) }
+  }
+  @media (max-width:650px) {
+    .seascape { --extent:135vw; --bottom:2.5vw; --right:-10vw; --fade:linear-gradient(#000,#000) }
+    .motion { right:-12px; bottom:0 }
+  }
+  .seascape.compact { --extent:88%; --right:-5%; --bottom:2cqw; --fade:linear-gradient(90deg,transparent 25%,#0001 43%,#000 66%) }
+  .compact .motion { width:32px; height:32px; bottom:0; right:0 }
+</style>

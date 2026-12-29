@@ -16,7 +16,7 @@ const { title, description = site.intro.join(''), section = '' } = Astro.props;
 const fullTitle = title ? title + ' · ' + site.name : site.name;
 ---
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-tone={site.tone}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -46,6 +46,7 @@ const fullTitle = title ? title + ' · ' + site.name : site.name;
         <div class="utilities">
           <button type="button" aria-label="站内搜索" title="站内搜索（/）" data-search><Icon name="search" size={22}/></button>
           <button type="button" aria-label="切换深浅模式" data-theme-toggle><Icon name="moon" size={21}/><Icon name="sun" size={22}/></button>
+          <a class="owner-link" href={url("admin/")} title="站主登录" aria-label="站主登录"><Icon name="owner" size={21}/></a>
           <button type="button" class="menu-mobile" aria-controls="navigation" aria-label="导航菜单" aria-expanded="false"><Icon name="menu"/><Icon name="close"/></button>
         </div>
       </div>
@@ -54,6 +55,7 @@ const fullTitle = title ? title + ' · ' + site.name : site.name;
     <footer class="wrap colophon">
       <span>© {new Date().getFullYear()} {site.name}</span>
       {site.showSamples && <span class="sample-note">本站含示例文章与配图</span>}
+      <a class="link" href={url("admin/")}>站主管理</a>
       <a class="link" href="#top">回到顶部 <Icon name="up" size={15}/></a>
     </footer>
     <dialog id="search" aria-label="站内搜索" data-index={url('search.json')}>
