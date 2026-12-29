@@ -4,7 +4,7 @@ description: 2025年7月29日，堪察加半岛地震引发越洋海啸，对太
 date: 2026-10-16
 authors: 袁泉，刘海江
 venue: 海洋工程,1-12[2026-12-29].https://link.cnki.net/urlid/32.1423.P.20261016.1119.004.
-original: https://link.cnki.net/urlid/32.1423.P.20261016.1119.004.https://kns.cnki.net/kcms2/article/abstract?v=AmeFknL5qUMxWDIRxCUe-6R5mQgcGt5zx9x9ZNoTYNdiyzTDfEYh0oOm5B1WUCKh4bFrWQR2U-agttelAZsTE0-OS3jm50EbSqas6W2WrSDmMUaUI4t9N85y-wy7uQ7PYaJqiO9OXnr_AS5RyiY2evovArzfTvMFFAxLGeJLbhcm4LCpSDYl7Q==
+original: https://kns.cnki.net/kcms2/article/abstract?v=AmeFknL5qUMxWDIRxCUe-6R5mQgcGt5zx9x9ZNoTYNdiyzTDfEYh0oOm5B1WUCKh4bFrWQR2U-agttelAZsTE0-OS3jm50EbSqas6W2WrSDmMUaUI4t9N85y-wy7uQ7PYaJqiO9OXnr_AS5RyiY2evovArzfTvMFFAxLGeJLbhcm4LCpSDYl7Q==
 pdf: media/paper-0a794fa3-a760-408c-aa66-90b047dc666c.pdf
 category: 论文
 tags: []
