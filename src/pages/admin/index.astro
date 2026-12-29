@@ -10,6 +10,7 @@ import '../../styles/site.css';
 import '../../styles/prose.css';
 import '../../styles/studio.css';
 import coast from '../../assets/coast.png';
+import headland from '../../assets/headland-day.png';
 import Icon from '../../components/Icon.astro';
 import AuthorProfile from '../../components/AuthorProfile.astro';
 import Seascape from '../../components/Seascape.astro';
@@ -18,7 +19,7 @@ import Seal from '../../components/Seal.astro';
 import { site, url } from '../../site';
 import { pictures } from '../../lib/pictures';
 const covers = await Promise.all([
-  {id:'coast',name:'动态灯塔',src:coast},
+  {id:'coast',name:'动态灯塔',src:headland},
   ...Object.entries(pictures).map(([id,p])=>({id,name:p.title,src:p.src})),
 ].map(async item=>({...item,preview:(await getImage({src:item.src,width:1000,format:'webp'})).src})));
 const titles=(await Promise.all([getCollection('blog'),getCollection('research'),getCollection('literature')]))
@@ -112,7 +113,7 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
                 </div>
                 <input type="file" accept="image/jpeg,image/png,image/webp" id="cover-file" hidden/>
                 <div class="inline-actions"><button type="button" id="pick-cover">上传背景图</button><button type="button" id="reset-cover">恢复灯塔</button></div>
-                <p class="hint" id="coast-hint">在海岸上移动鼠标或轻触屏幕，可以引导灯光。右下角可暂停动画。</p>
+                <p class="hint" id="coast-hint">在首页任意位置移动鼠标，灯光都会跟随指针。手机上可轻触海岸引导灯光。右下角可暂停动画。</p>
                 <label id="position-label">背景取景位置<input id="position" type="range" min="0" max="100"/></label>
                 <p class="hint">支持 JPG、PNG 和 WebP，单张不超过 12 MB。上传前会在浏览器中缩放并重新编码。</p>
               </fieldset>

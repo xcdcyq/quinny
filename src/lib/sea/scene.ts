@@ -1,5 +1,5 @@
 import { drawSurf } from './surf';
-import { drawGulls, drawBeacon, lamp, type Light } from './sky';
+import { drawGulls, drawBeacon, lamp, view, type Light } from './sky';
 
 const key = 'quinny.sea.paused';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -29,18 +29,24 @@ export function mountSea(root:HTMLElement) {
     const orbit = phase-.54*Math.sin(phase);
     const depth = Math.sin(orbit);
     let x = -Math.cos(orbit), y = .19 + depth*(depth>0 ? .59 : .25);
-    let distance = 490 * Math.hypot(x,y);
+    let distance = 500 * Math.hypot(x,y);
     if(pointer && elapsed>=pointer.expiry) pointer=null;
     if(pointer) {
       const rect=canvas.getBoundingClientRect();
-      x=(pointer.x-rect.left)*1086/rect.width-lamp.x;
-      y=(pointer.y-rect.top)*362/rect.height-lamp.y;
-      distance=Math.max(40, Math.min(850, Math.hypot(x,y)));
+      // Use the current viewport geometry even if the mouse stood still
+      // during a scroll, a resize, or a change in the height of the bio.
+      x=(pointer.x-rect.left)*view.width/rect.width-lamp.x;
+      y=(pointer.y-rect.top)*view.height/rect.height-lamp.y;
+      distance=Math.hypot(x,y);
+      if(distance>1) beam.angle=Math.atan2(y,x);
+      beam.distance=Math.max(42,Math.min(900,distance));
+    } else {
+      const delta = Math.atan2(y,x)-beam.angle;
+      const easing=1-Math.exp(-dt*4.8);
+      beam.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))*easing;
+      beam.distance+=(distance-beam.distance)*easing;
     }
-    const delta = Math.atan2(y,x)-beam.angle;
-    const mix = 1-Math.exp(-dt*(pointer ? 13 : 4.8));
-    beam.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))*mix;
-    beam.distance+=(distance-beam.distance)*mix;
+    const mix = 1-Math.exp(-dt*9);
     beam.depth+=((pointer ? .65 : depth)-beam.depth)*mix;
     beam.follow+=((pointer ? 1 : 0)-beam.follow)*mix;
   }
@@ -48,8 +54,8 @@ export function mountSea(root:HTMLElement) {
   function paint() {
     if (!brush || !visible || document.hidden) return;
     const dark=theme.dataset.theme==='dark';
-    brush.setTransform(canvas.width/1086,0,0,canvas.height/362,0,0);
-    brush.clearRect(0,0,1086,362);
+    brush.setTransform(canvas.width/view.width,0,0,canvas.height/view.height,0,0);
+    brush.clearRect(0,0,view.width,view.height);
     drawSurf(brush,elapsed,dark);
     drawBeacon(brush,elapsed,beam,dark);
     drawGulls(brush,elapsed,dark);
@@ -71,7 +77,6 @@ export function mountSea(root:HTMLElement) {
   function sync() {
     cancelAnimationFrame(frame);
     if(lost || !visible || document.hidden || root.hidden) {
-      pointer=null;
       return;
     }
     const scale = Math.min(2,window.devicePixelRatio || 1);
@@ -79,8 +84,9 @@ export function mountSea(root:HTMLElement) {
     if(!width) return;
     if(canvas.width!==width) {
       canvas.width=width;
-      canvas.height=Math.round(width/3);
+      canvas.height=Math.round(width*view.height/view.width);
     }
+    if(!paused && pointer) rotate(0);
     paint();
     if(!paused) {
       last=performance.now();
@@ -90,7 +96,7 @@ export function mountSea(root:HTMLElement) {
 
   function setPaused(value:boolean) {
     paused=value;
-    pointer=null;
+    if(pointer?.expiry!==Infinity) pointer=null;
     root.toggleAttribute('data-paused',paused);
     toggle.hidden=false;
     toggle.title=paused?'播放海岸动画':'暂停海岸动画';
@@ -99,23 +105,25 @@ export function mountSea(root:HTMLElement) {
   }
 
   function point(event:PointerEvent) {
-    if(paused || !visible || !event.isPrimary || toggle.contains(event.target as Node)) return;
-    if(event.pointerType==='touch' && event.type!=='pointerdown') return;
-    pointer={x:event.clientX, y:event.clientY, expiry:event.pointerType==='mouse' ? Infinity : elapsed+2.8};
+    if(root.hidden || paused) return;
+    const mouse=event.pointerType==='mouse';
+    if(!mouse && (!event.isPrimary || event.type!=='pointerdown'
+        || !surface.contains(event.target as Node) || toggle.contains(event.target as Node))) return;
+    pointer={x:event.clientX, y:event.clientY, expiry:mouse ? Infinity : elapsed+2.8};
   }
 
-  surface.addEventListener('pointermove',point,{passive:true});
-  surface.addEventListener('pointerdown',point,{passive:true});
-  surface.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse')pointer=null});
-  surface.addEventListener('pointercancel',()=>{pointer=null});
-  window.addEventListener('blur',()=>{pointer=null});
+  // The picture clips the drawing, never the mouse's tracking area.
+  for(const event of ['pointermove','pointerdown','pointerover'] as const) {
+    window.addEventListener(event,point,{capture:true,passive:true});
+  }
+  window.addEventListener('pointercancel',()=>{if(pointer?.expiry!==Infinity)pointer=null});
   toggle.addEventListener('click',()=>{
     setPaused(!paused);
     try { localStorage.setItem(key,paused?'1':'0') } catch {}
   });
   reduced.addEventListener('change',()=>setPaused(pausedByDefault()));
   document.addEventListener('visibilitychange',sync);
-  // Fall back to the full print during a GPU reset, including in paused mode.
+  // Keep the painted backdrop during a GPU reset, including in paused mode.
   canvas.addEventListener('contextlost',()=>{
     lost=true;
     root.removeAttribute('data-drawn');

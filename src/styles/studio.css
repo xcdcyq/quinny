@@ -78,7 +78,7 @@ main { padding-bottom:70px }
 .mini-bar img { width:5cqw; object-fit:cover }
 .mini[data-theme="dark"] .mini-bar img { filter:brightness(2.5) saturate(.5) }
 .mini-bar small { margin-left:auto; font-size:2.1cqw; color:var(--ink) }
-.mini-hero { position:relative; min-height:38cqw; overflow:hidden; margin:0 5cqw; display:flex; align-items:center }
+.mini-hero { position:relative; min-height:32cqw; overflow:hidden; padding:0 5cqw; display:flex; align-items:center }
 #mini-image { position:absolute; right:0; width:66%; height:100%; object-fit:cover; mask-image:linear-gradient(90deg,transparent 14%,#0001 32%,#000 62%) }
 .mini-foot { margin:0 5cqw; border-top:1px solid var(--rule); padding:4cqw 0; font-size:2.6cqw; font-weight:600 }
 .mini-foot em { font:italic 2.3cqw var(--latin); margin-left:1cqw; opacity:.7 }

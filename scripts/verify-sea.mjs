@@ -17,28 +17,44 @@ export async function verifySea(browser,base) {
     sample.getContext('2d').drawImage(source,0,0,140,50);
     return sample.toDataURL();
   });
-  const aim=async(x,y,touch=false)=>{
-    const rect=await canvas.boundingBox();
-    const left=rect.x+rect.width*x/1086;
-    const top=rect.y+rect.height*y/362;
-    if(touch) await page.touchscreen.tap(left,top);
-    else await page.mouse.move(left,top);
+  const checkRay=async(x,y)=>{
     await page.waitForFunction(({x,y})=>{
       const canvas=document.querySelector('[data-sea] canvas');
       const ctx=canvas.getContext('2d');
-      // Measure the warm light on the ray from the lantern to the pointer.
-      const u=(830.5+(x-830.5)*.43)*canvas.width/1086;
-      const v=(40.5+(y-40.5)*.43)*canvas.height/362;
+      // Measure the light along the ray to a viewport point, even outside the picture.
+      const rect=canvas.getBoundingClientRect();
+      const dx=(x-rect.left)*887/rect.width-639;
+      const dy=(y-rect.top)*443.5/rect.height-77;
+      const scale=Math.min(.45,68/Math.hypot(dx,dy));
+      const u=(639+dx*scale)*canvas.width/887;
+      const v=(77+dy*scale)*canvas.height/443.5;
       const [r,g,b,a]=ctx.getImageData(u,v,1,1).data;
-      return a>46 && r>220 && g>130 && b<170;
+      return a>50 && r>220 && g>170 && b<190;
     },{x,y});
+  };
+  const aim=async(x,y,touch=false)=>{
+    if(touch) await page.touchscreen.tap(x,y);
+    else await page.mouse.move(x,y);
+    await checkRay(x,y);
   };
   await page.waitForSelector('[data-sea][data-drawn]');
   const start=await fingerprint();
   await page.waitForTimeout(330);
   assert.notEqual(await fingerprint(),start,'Automatic sea motion');
-  await aim(600,105);
-  await aim(973,127);
+  // The first move starts below the hero. Never hover the tower first.
+  await aim(1190,740);
+  await aim(1140,24);
+  await aim(122,257);
+  await aim(710,743);
+  await page.waitForTimeout(3050);
+  await checkRay(710,743);
+  await page.evaluate(()=>window.scrollTo(0,107));
+  await checkRay(710,743);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.click('[data-theme-toggle]:visible');
+  await page.waitForSelector('[data-sea] .evening');
+  await page.locator('[data-sea] .evening').evaluate(img=>img.decode());
+  await aim(1113,715);
   await toggle.click();
   assert(await scene.evaluate(el=>el.hasAttribute('data-paused')));
   const still=await fingerprint();
@@ -57,7 +73,8 @@ export async function verifySea(browser,base) {
   await toggle.focus();
   await page.keyboard.press('Enter');
   await page.setViewportSize({width:390,height:844});
-  await aim(535,105,true);
+  const mobile=await canvas.boundingBox();
+  await aim(85,Math.round(mobile.y+mobile.height*.77),true);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.waitForSelector('[data-paused]');
   const reduced=await fingerprint();
@@ -66,8 +83,8 @@ export async function verifySea(browser,base) {
   await page.close();
   const fallback=await browser.newPage({javaScriptEnabled:false});
   await fallback.goto(base);
-  assert(await fallback.locator('[data-sea] img').evaluate(img=>img.naturalWidth>0));
+  assert(await fallback.locator('[data-sea] img:visible').evaluate(img=>img.naturalWidth>0));
   assert(await fallback.locator('.motion').isHidden());
   await fallback.close();
-  console.log('Sea motion, beam tracking, pause, keyboard, touch, reduced motion and static fallback OK');
+  console.log('Sea, page-wide tracking, scroll, night, pause, keyboard, touch, reduced motion and static fallback OK');
 }

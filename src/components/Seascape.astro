@@ -1,14 +1,22 @@
 ---
 import { Image } from 'astro:assets';
-import coast from '../assets/coast.png';
+import summer from '../assets/headland-day.png';
+import evening from '../assets/headland-night.png';
 interface Props { preview?: boolean }
 const { preview = false } = Astro.props;
+const responsive = {
+  widths: [480, 768, 1024, 1440, 1774],
+  sizes: preview ? '460px' : '(max-width: 650px) 100vw, (min-width: 1620px) 1000px, 62vw',
+  quality: 88,
+};
 ---
-<div data-sea class:list={['seascape', { compact: preview }]} hidden={preview}>
-  <Image class="land" src={coast} alt="远山与浪花之间，灯塔立在松树掩映的礁岸上"
-    widths={[750,1200,1750,2172]} sizes={preview ? '510px' : '(max-width: 650px) 135vw, (min-width: 1370px) 1110px, 88vw'}
-    quality={90} loading={preview ? 'lazy' : 'eager'} fetchpriority={preview ? 'auto' : 'high'}/>
-  <canvas width="1086" height="362" aria-hidden="true"></canvas>
+<div data-sea class:list={['seascape',{ compact:preview }]} hidden={preview}>
+  <div class="panorama" role="img" aria-label="蓝色海湾上有海鸥掠过，红顶白塔的灯光跟随指针转向。">
+    <Image class="summer" src={summer} alt="" {...responsive}
+      loading={preview ? 'lazy' : 'eager'} fetchpriority={preview ? 'auto' : 'high'}/>
+    <Image class="evening" src={evening} alt="" {...responsive} loading="lazy"/>
+    <canvas width="1774" height="887" aria-hidden="true"></canvas>
+  </div>
   <button class="motion" type="button" hidden aria-label="暂停海岸动画">
     <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
       <path class="stop" d="M5.7 4H8v12H5.7zM12 4h2.3v12H12z"/>
@@ -21,48 +29,50 @@ const { preview = false } = Astro.props;
   document.querySelectorAll<HTMLElement>('[data-sea]').forEach(mountSea);
 </script>
 <style>
+  /* Extend to the window edges while keeping the profile on the text grid. */
   .seascape {
-    --extent:min(81vw,1110px); --right:clamp(-176px,-10vw,-80px); --bottom:4%;
-    --fade:linear-gradient(90deg,transparent 14%,#0001 29%,#000 49%,#000 96%,transparent 100%);
-    --sky:linear-gradient(transparent,#000 5%,#000 95%,transparent);
-    position:absolute; inset:0; pointer-events:none;
+    --start:38%; --veil:46%; --clear:63%;
+    position:absolute; inset:0 calc((100% - 100cqw) / 2);
+    pointer-events:none; overflow:hidden;
+    mask-image:linear-gradient(90deg,transparent var(--start),#0002 var(--veil),#000 var(--clear));
   }
-  .land,canvas {
-    width:var(--extent); position:absolute; max-width:none; height:auto; aspect-ratio:3;
-    right:var(--right); bottom:var(--bottom);
-    mask-image:var(--fade),var(--sky);
-    mask-composite:intersect;
-  }
-  .land { mix-blend-mode:multiply; filter:grayscale(.22) saturate(.9) brightness(1.094) }
-  :global([data-theme="dark"]) .land {
-    mix-blend-mode:screen; filter:grayscale(1) brightness(1.105) invert(1) sepia(.28) hue-rotate(105deg); opacity:.8;
-  }
-  /* The original three birds are visible only in the static fallback. */
-  [data-drawn] .land {
-    mask-image:var(--fade),var(--sky),radial-gradient(ellipse 5% 6% at 45.5% 31.5%,transparent 87%,#000 100%);
-  }
+  .panorama { position:absolute; height:100%; aspect-ratio:2; top:0; right:0 }
+  .panorama img,canvas { position:absolute; inset:0; width:100%; height:100% }
+  .evening, :global([data-theme="dark"]) .summer { display:none }
+  :global([data-theme="dark"]) .evening { display:block }
   .motion {
-    position:absolute; bottom:3px; right:0; width:40px; height:40px; pointer-events:auto;
-    color:var(--ink); opacity:.74; border-radius:50%; isolation:isolate;
+    position:absolute; bottom:8px; right:max(14px, 50% - 994px);
+    width:42px; height:42px; color:#fff; border-radius:50%;
+    pointer-events:auto; isolation:isolate;
   }
   .motion::before {
-    content:""; position:absolute; inset:6px; background:var(--paper); opacity:.78; border-radius:50%; z-index:-1;
+    content:""; position:absolute; inset:6px; border-radius:50%; z-index:-1;
+    background:#0b28368c; border:1px solid #fff9;
   }
-  .motion:hover,.motion:focus-visible { opacity:1; color:var(--green) }
+  .motion:hover::before,.motion:focus-visible::before { background:#0e3444e6 }
   [data-paused] .stop,.seascape:not([data-paused]) .play { display:none }
-  @media (max-width:1100px) {
-    .seascape { --extent:86vw; --bottom:8%; --right:-14vw }
+  @media (min-width:1613px) {
+    .seascape { --start:calc(50% - 98px); --veil:calc(50% - 22px); --clear:calc(50% + 195px) }
   }
-  @media (max-width:900px) {
-    .seascape { --extent:91vw; --bottom:10%; --right:-14vw; --fade:linear-gradient(90deg,transparent 22%,#0001 34%,#000 57%) }
+  @media (min-width:2025px) {
+    .seascape:not(.compact) .panorama { right:calc(50% - 1012px); mask-image:linear-gradient(90deg,#000 85%,transparent) }
   }
-  @media (max-width:780px) {
-    .seascape { --extent:103vw; --right:-17vw; --bottom:6%; --fade:linear-gradient(90deg,transparent 36%,#0001 48%,#000 69%) }
+  @media (max-width:1050px) {
+    .seascape { --start:40%; --veil:48%; --clear:67% }
+  }
+  @media (max-width:820px) {
+    .seascape { --start:43%; --veil:53%; --clear:70% }
+  }
+  @media (max-width:725px) {
+    .seascape { --start:47%; --veil:59%; --clear:73% }
   }
   @media (max-width:650px) {
-    .seascape { --extent:135vw; --bottom:2.5vw; --right:-10vw; --fade:linear-gradient(#000,#000) }
-    .motion { right:-12px; bottom:0 }
+    .seascape { top:auto; height:50cqw; mask-image:linear-gradient(transparent,#000 15%) }
+    .motion { bottom:4px; right:6px }
   }
-  .seascape.compact { --extent:88%; --right:-5%; --bottom:2cqw; --fade:linear-gradient(90deg,transparent 25%,#0001 43%,#000 66%) }
-  .compact .motion { width:32px; height:32px; bottom:0; right:0 }
+  .compact {
+    --start:38%; --veil:50%; --clear:68%; inset:0; height:auto;
+    mask-image:linear-gradient(90deg,transparent var(--start),#0002 var(--veil),#000 var(--clear));
+  }
+  .compact .motion { width:34px; height:34px; bottom:2px; right:2px }
 </style>

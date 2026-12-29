@@ -1,53 +1,46 @@
-// All artwork uses the same 1086 × 362 coordinates as the engraved shoreline.
+// Match the two headland paintings. Leave the rocks and tidal pools exposed.
 type Brush = CanvasRenderingContext2D;
 const { sin, cos, pow, max, min } = Math;
 const water = new Path2D(
-  'M0 235 Q290 233 523 239 Q505 250 545 254 Q607 260 666 269 '+
-  'Q752 287 810 275 Q843 291 810 309 Q770 325 835 334 L850 368 H0Z'
+  'M-12 310 H315 L285 334 Q321 342 383 340 L368 359 '+
+  'Q451 367 527 358 L518 378 Q589 386 670 384 L638 405 591 422 '+
+  'Q575 392 532 430 L587 440 573 461 H-12Z'
 );
 let wash: HTMLCanvasElement | undefined;
 function shoreline() {
   if(wash) return wash;
   wash=document.createElement('canvas');
-  wash.width=1086;
-  wash.height=362;
+  wash.width=887;
+  wash.height=444;
   const mask=wash.getContext('2d',{willReadFrequently:true})!;
   wash.addEventListener('contextlost',()=>{wash=undefined},{once:true});
   // Paint the penumbra alone to feather the water into the rocky shallows.
-  mask.translate(-1086,0);
-  mask.shadowOffsetX=1086;
-  mask.shadowBlur=19;
+  mask.translate(-887,0);
+  mask.shadowOffsetX=887;
+  mask.shadowBlur=9;
   mask.shadowColor='#000';
   mask.fill(water);
-  mask.resetTransform();
-  mask.shadowColor='transparent';
-  const fade=mask.createLinearGradient(0,312,0,357);
-  fade.addColorStop(0,'#000');
-  fade.addColorStop(.38,'#000e');
-  fade.addColorStop(1,'#0000');
-  mask.globalCompositeOperation='destination-in';
-  mask.fillStyle=fade;
-  mask.fillRect(0,0,1086,362);
   return wash;
 }
 const daylight = {
-  sky:'#ccdad0', far:'#829f99', body:'#588784', shadow:'#305c60', tip:'#a8ccbb',
-  foam:'#fff9e7', shade:'#305758', glint:'#ffe8ad'
+  sky:'#63b4dd', far:'#228bbb', body:'#1588a7', shadow:'#075882', tip:'#69d7c9',
+  foam:'#fffcec', shade:'#0b547e', glint:'#fff0a9'
 };
 const night = {
-  sky:'#384f4f', far:'#36575b', body:'#21424a', shadow:'#0e262f', tip:'#629292',
-  foam:'#c4d9ca', shade:'#142e34', glint:'#ffda88'
+  sky:'#1d5680', far:'#0a3672', body:'#044878', shadow:'#031b42', tip:'#2583a6',
+  foam:'#a2d8ff', shade:'#0b2344', glint:'#ffda88'
 };
 
 // Distant swells are shorter and flatter in projected space.
 const trains = [
-  [243, 2, 77, 12], [250, 3.5, 111, 15], [259, 5.5, 137, 19],
-  [271, 8, 169, 23], [285, 10, 186, 29], [302, 14, 223, 34],
-  [321, 16, 267, 40], [342, 12, 248, 44], [357, 9, 233, 48],
+  [317, 1.1, 77, 11], [322, 1.8, 112, 15], [331, 2.6, 136, 18],
+  [341, 3.4, 155, 21], [354, 5.3, 177, 24], [367, 6.2, 165, 27],
+  [381, 7.7, 210, 31], [399, 9, 238, 35], [418, 10, 230, 38],
+  [436, 12, 263, 43], [456, 14, 265, 47],
 ];
 const step = 2;
-const start = 72;
-const profile = new Float32Array(441);
+const start = -4;
+const profile = new Float32Array(360);
 
 function noise(id:number) {
   const n = sin(id*72.771 + 1.785)*98431.126;
@@ -61,21 +54,21 @@ export function drawSurf(ctx:Brush, time:number, dark:boolean) {
   const ink = dark ? night : daylight;
   ctx.save();
   ctx.lineCap = 'round';
-  const sea = ctx.createLinearGradient(0,233,0,358);
+  const sea = ctx.createLinearGradient(0,307,0,444);
   sea.addColorStop(0, ink.sky);
   sea.addColorStop(.25, ink.far);
   sea.addColorStop(.82, ink.body);
   sea.addColorStop(1, ink.sky);
-  ctx.globalAlpha = .93;
+  ctx.globalAlpha = .6;
   ctx.fillStyle = sea;
-  ctx.fillRect(0,220,960,142);
+  ctx.fillRect(0,304,887,144);
   ctx.globalAlpha = 1;
   for (const f of flecks) {
     const light = sin(3*time+f.delay*101);
     if (light<0) continue;
     ctx.globalAlpha = light*.78;
     ctx.fillStyle = f.size>.3 ? ink.foam : ink.shade;
-    ctx.fillRect(200+f.x*377+sin(time+f.y*10)*4,234+f.y*15,2+f.size*22,.7);
+    ctx.fillRect(f.x*315+sin(time+f.y*10)*4,310+f.y*15,2+f.size*17,.7);
   }
 
   trains.forEach(([base,height,length,speed],layer) => {
@@ -100,21 +93,21 @@ export function drawSurf(ctx:Brush, time:number, dark:boolean) {
       if(i===0) ridge.moveTo(x,y); else ridge.lineTo(x,y);
     }
     const face = new Path2D(ridge);
-    face.lineTo(952,base+depth+14);
+    face.lineTo(start+(profile.length-1)*step,base+depth+14);
     face.lineTo(start,base+depth+14);
     face.closePath();
     ctx.globalAlpha = layer<2 ? .61 : .89;
     ctx.fillStyle = swell;
     ctx.fill(face);
 
-    // Broken lines of reflected sky follow the changing slope, like a woodcut.
+    // Short brush strokes of reflected sky follow the changing slope.
     ctx.save();
     ctx.clip(face);
     for (let band=0; band<3; band++) {
       ctx.beginPath();
       for (let j=band;j<flecks.length;j+=3) {
         const f = flecks[j];
-        const i = 35 + (Math.floor(f.x*366)+layer*41)%366;
+        const i = (Math.floor(f.x*340)+layer*41)%340;
         const y = 1 + f.y*depth*.76;
         const x = start+i*step + sin(time+f.x*10)*3;
         const span = 3 + Math.floor(f.size*14);
@@ -146,15 +139,28 @@ export function drawSurf(ctx:Brush, time:number, dark:boolean) {
     ctx.lineWidth = 1.05;
     ctx.stroke();
   });
-  ctx.globalAlpha=1;
+  // Preserve the pigments of the water beneath the travelling crests.
+  ctx.globalAlpha=dark ? .46 : .52;
   ctx.globalCompositeOperation='destination-in';
   ctx.drawImage(shoreline(),0,0);
+  ctx.restore();
+  ctx.save();
+  ctx.clip(water);
+  ctx.fillStyle=dark?'#a4ceff':'#fffcec';
+  for(const f of flecks){
+    const glint=max(0,cos(time*(2+f.delay)+f.x*49))**5;
+    const x=f.x*645+sin(time*1.1+f.y*5)*5;
+    const y=312+f.y*131+sin(time*1.6+f.delay*8)*f.y*2;
+    ctx.globalAlpha=glint*.86;
+    ctx.fillRect(x,y,1+f.size*11,.45+f.y);
+    if(glint>.64 && f.delay>.62) ctx.fillRect(x+1,y-2,1,5);
+  }
   ctx.restore();
   // Receding white water at the reef, then a spray of ballistic droplets.
   ctx.save();
   ctx.fillStyle = ctx.strokeStyle = ink.foam;
   ctx.lineCap = 'round';
-  for (const [x,y,scale,period] of [[630,264,.42,3.3],[723,275,.44,4.2],[818,298,1,4.8],[957,306,.6,4]]) {
+  for (const [x,y,scale,period] of [[288,335,.35,4.1],[377,355,.48,4.6],[523,368,.57,4.8],[532,427,.46,4]]) {
     const phase = (time + x/23)%period;
     const surge = pow(max(0,sin(Math.PI*phase/2.6)),3);
     ctx.save();
@@ -166,14 +172,14 @@ export function drawSurf(ctx:Brush, time:number, dark:boolean) {
       const u = f.x*2-1;
       const offset = u*67 + 7*sin(time*1.8+f.size*6);
       const h = -offset*.33 + 3*sin(offset*.08+time*2)+14*(f.y-.5) - 8*surge;
-      ctx.globalAlpha=(.24+.47*f.size)*(1-u*u);
+      ctx.globalAlpha=(.21+.42*f.size)*(1-u*u);
       ctx.beginPath();
       ctx.ellipse(offset-15,h,2+f.y*(4+surge*4),.8+f.size*(1+surge*3),-.32,0,Math.PI*2);
       ctx.fill();
       if(age<0 || age>1) continue;
       const dx = 25*u+age*(50+u*62);
       const dy = -4*age*(1-age)*(12+56*f.y) - 8;
-      ctx.globalAlpha=.93*min(1,(1-age)*3);
+      ctx.globalAlpha=.9*min(1,(1-age)*3,age*10);
       ctx.beginPath();
       ctx.arc(dx,dy,(.8+f.size*2.7)*(1-age*.72),0,Math.PI*2);
       ctx.fill();
@@ -183,15 +189,17 @@ export function drawSurf(ctx:Brush, time:number, dark:boolean) {
   ctx.restore();
 }
 
-export function drawReflections(ctx:Brush, t:number, x:number, strength:number, dark:boolean) {
+export function drawReflections(ctx:Brush, t:number, origin:{x:number;y:number}, slope:number, strength:number, dark:boolean) {
+  if(strength<=0) return;
   ctx.save();
   ctx.clip(water);
   ctx.fillStyle = dark ? night.glint : daylight.glint;
   for(const f of flecks) {
     const pulse = sin(f.delay*100+3.4*t);
     if(pulse<0) continue;
-    const y = 237+114*f.y;
-    const offset = (f.x-.5)*(69+f.y*65);
+    const y = 309+135*f.y;
+    const x = origin.x + (y-origin.y)*slope;
+    const offset = (f.x-.5)*(53+f.y*48);
     ctx.globalAlpha = strength*pulse*(1-Math.abs(f.x-.5)*1.5)*.89;
     ctx.fillRect(x+offset+7*sin(t+f.y*12),y+2*sin(t*2+f.size*5),3+20*f.size,.6+f.y*1.1);
   }

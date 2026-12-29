@@ -14,7 +14,7 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
 ---
 <Shell>
   <section class="front">
-    <div class:list={["wrap hero",{"no-image":site.background==="plain"}]}>
+    <div class:list={["wrap hero",{"no-image":site.background==="plain", illustrated:site.background==="coast"}]}>
       <Cover/>
       <AuthorProfile/>
     </div>
@@ -52,8 +52,12 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
   </div>
 </Shell>
 <style>
-  .front { overflow:clip }
+  .front { overflow:clip; container-type:inline-size }
   .hero { position:relative; display:flex; align-items:center; min-height:clamp(338px,29vw,416px); border-bottom:1px solid var(--rule) }
+  .hero.illustrated { min-height:min(31cqw,500px) }
+  @media (min-width:1613px) {
+    .hero.illustrated { min-height:clamp(500px, 25cqw + 50px, 558px) }
+  }
   .columns { display:grid; grid-template-columns:1.7fr 1fr; margin-top:43px; gap:0 clamp(36px,4.2vw,64px) }
   aside { border-left:1px solid var(--rule); padding-left:clamp(36px,4.2vw,64px) }
   .selection { border-top:1px solid var(--rule); display:grid; gap:25px; padding-top:26px }
@@ -85,6 +89,7 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
   }
   @media (max-width:650px) {
     .hero { display:block; padding-bottom:calc(47vw + 8px) }
+    .hero.illustrated { padding-bottom:calc(50cqw + 14px) }
     .hero.no-image { min-height:0; padding-bottom:32px }
   }
 </style>
