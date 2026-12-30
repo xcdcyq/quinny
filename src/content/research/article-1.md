@@ -9,6 +9,8 @@ pdf: media/paper-0a794fa3-a760-408c-aa66-90b047dc666c.pdf
 category: 论文
 tags: []
 featured: 1
+image: media/feature-99b2ec28-d7bf-4ea9-9313-47c943dfbab5.webp
+imageAlt: 夏威夷大岛图
 ---
 
 
