@@ -94,6 +94,7 @@ try {
   }
   console.log(pages.length+' pages x '+widths.length+' widths, local links, anchors & images OK');
   await verifySea(browser,base);
+  await verifySea(browser,base+'archive/');
   await go('');
   await page.click('.menu-mobile');
   await page.click('#navigation a[href$="blog/"]');

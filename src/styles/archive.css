@@ -1,8 +1,6 @@
 .archive { max-width:1080px }
-.archive-banner { background:var(--paper); position:relative; isolation:isolate; display:flex; align-items:center; min-height:clamp(202px,19vw,250px); margin:24px 0 0; border-bottom:1px solid var(--rule) }
-.archive-banner img { position:absolute; z-index:-1; right:0; bottom:0; width:64%; height:auto; mix-blend-mode:multiply; filter:grayscale(.65) contrast(1.1); mask-image:linear-gradient(90deg,transparent 0%,#000 45%,#000 98%,transparent) }
-[data-theme="dark"] .archive-banner img { mix-blend-mode:screen; filter:grayscale(1) invert(1) sepia(.35) brightness(1.2); opacity:.85 }
-.archive-banner>div { padding:10px 0 28px; max-width:49%; overflow-wrap:anywhere }
+.archive-banner { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); align-items:center; margin-top:24px; border-bottom:1px solid var(--rule) }
+.archive-title { padding:12px 0 24px; overflow-wrap:anywhere }
 .archive-signature { display:flex; align-items:center; flex-wrap:wrap; gap:14px; font:500 20px/1.3 var(--latin),var(--serif); color:var(--green) }
 .archive-signature i { flex:0 0 32px; height:1px; background:currentColor; opacity:.55 }
 .archive-banner h1 { display:flex; gap:10px; align-items:center; margin:10px 0 16px; font-size:clamp(36px,3.4vw,46px); letter-spacing:.09em; color:var(--ink) }
@@ -55,7 +53,6 @@
 @media(max-width:950px){
   .archive-entries article { gap:6px 12px; grid-template-columns:46px minmax(0,1fr) auto }
   .archive-columns { gap:24px }
-  .archive-banner img { width:61% }
   .calendar { width:100%; margin-top:8px }
   .calendar button i { width:min(24px,65%) }
 }
@@ -68,16 +65,15 @@
   .archive-filter select { padding:8px 0; border:none; border-bottom:1px solid var(--rule); background:var(--paper); color:var(--green); width:100%; font:16px/1.6 var(--serif); text-overflow:ellipsis }
   .archive-samples { grid-column:1/-1; margin:0 }
   .archive-toolbar { column-gap:15px; margin-top:6px }
-  .archive-banner { min-height:168px }
-  .archive-banner img { width:60% }
   .archive-banner p { font-size:14px }
   .archive-banner p span { padding-left:10px; margin-left:10px; font-size:16px }
   .volume-heading { padding-top:12px }
 }
+@media(max-width:650px) {
+  .archive-banner { grid-template-columns:minmax(0,1fr); margin-top:18px }
+  .archive-title { padding:0 0 10px }
+}
 @media(max-width:600px) {
-  .archive-banner { display:block; margin:18px 0 0; padding-bottom:22vw; overflow:hidden }
-  .archive-banner img { width:86%; right:0; mask-image:linear-gradient(90deg,transparent 0%,#000 32%,#000 96%,transparent); bottom:0 }
-  .archive-banner>div { max-width:100%; padding:0 0 2px }
   .archive-signature { font-size:18px }
   .archive-banner h1 { margin:7px 0 10px; font-size:32px }
   #archive-count span { display:none }

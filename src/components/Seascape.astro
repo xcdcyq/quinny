@@ -2,15 +2,17 @@
 import { Image } from 'astro:assets';
 import summer from '../assets/headland-day.png';
 import evening from '../assets/headland-night.png';
-interface Props { preview?: boolean }
-const { preview = false } = Astro.props;
+interface Props { preview?: boolean; archive?: boolean }
+const { preview = false, archive = false } = Astro.props;
 const responsive = {
   widths: [480, 768, 1024, 1440, 1774],
-  sizes: preview ? '460px' : '(max-width: 650px) 100vw, (min-width: 1620px) 1000px, 62vw',
+  sizes: preview ? '460px' : archive
+    ? '(max-width: 650px) 100vw, (min-width: 1256px) 648px, 54vw'
+    : '(max-width: 650px) 100vw, (min-width: 1620px) 1000px, 62vw',
   quality: 88,
 };
 ---
-<div data-sea class:list={['seascape',{ compact:preview }]} hidden={preview}>
+<div data-sea class:list={['seascape',{ compact:preview, framed:archive }]} hidden={preview}>
   <div class="panorama" role="img" aria-label="蓝色海湾上有海鸥掠过，红顶白塔的灯光跟随指针转向。">
     <Image class="summer" src={summer} alt="" {...responsive}
       loading={preview ? 'lazy' : 'eager'} fetchpriority={preview ? 'auto' : 'high'}/>
@@ -60,7 +62,7 @@ const responsive = {
     .seascape { --start:calc(50% - 98px); --veil:calc(50% - 22px); --clear:calc(50% + 195px) }
   }
   @media (min-width:2025px) {
-    .seascape:not(.compact) .panorama { right:calc(50% - 1012px); mask-image:linear-gradient(90deg,#000 85%,transparent) }
+    .seascape:not(.compact,.framed) .panorama { right:calc(50% - 1012px); mask-image:linear-gradient(90deg,#000 85%,transparent) }
   }
   @media (max-width:1050px) {
     .seascape { --start:40%; --veil:48%; --clear:67% }
@@ -74,6 +76,14 @@ const responsive = {
   @media (max-width:650px) {
     .seascape { top:auto; height:50cqw; mask-image:linear-gradient(transparent,#000 15%) }
     .motion { bottom:4px; right:6px }
+  }
+  /* Keep the entire coastline in the archive masthead, including the surf. */
+  .framed {
+    position:relative; inset:auto; width:100%; height:auto; aspect-ratio:2;
+    mask-image:linear-gradient(90deg,transparent,#0007 13%,#000 34%);
+  }
+  @media (max-width:650px) {
+    .framed { mask-image:linear-gradient(transparent,#000 15%) }
   }
   .compact {
     --start:38%; --veil:50%; --clear:68%; inset:0; height:auto;

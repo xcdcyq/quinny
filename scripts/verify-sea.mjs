@@ -6,6 +6,7 @@ export async function verifySea(browser,base) {
   await page.goto(base);
   if (!await page.locator('[data-sea]').count()) {
     await page.close();
+    assert(!base.endsWith('/archive/'),'Archive must include the animated lighthouse');
     return;
   }
   const scene=page.locator('[data-sea]');
@@ -87,5 +88,5 @@ export async function verifySea(browser,base) {
   assert(await fallback.locator('[data-sea] img:visible').evaluate(img=>img.naturalWidth>0));
   assert(await fallback.locator('.motion').isHidden());
   await fallback.close();
-  console.log('Sea, page-wide tracking, scroll, night, sweep, keyboard, touch, reduced motion and static fallback OK');
+  console.log(new URL(base).pathname,'Sea, page-wide tracking, scroll, night, sweep, keyboard, touch, reduced motion and static fallback OK');
 }

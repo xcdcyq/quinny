@@ -1,9 +1,8 @@
 ---
-import { Image } from 'astro:assets';
+import Seascape from '../components/Seascape.astro';
 import Shell from '../layouts/Shell.astro';
 import Seal from '../components/Seal.astro';
 import Icon from '../components/Icon.astro';
-import coast from '../assets/coast.png';
 import { collectArchive } from '../lib/archive-data';
 import { nickname, url } from '../site';
 import '../styles/archive.css';
@@ -22,12 +21,12 @@ const filters=[
 <Shell title="岁时录 · 归档" section="archive" description={nickname+' 的个人归档，按年份、月份与主题回顾公开的写作和研究。'}>
   <div class="wrap archive">
     <header class="archive-banner">
-      <Image src={coast} widths={[480,800,1200,1600]} sizes="(max-width:620px) 90vw, 55vw" alt="" loading="eager"/>
-      <div>
+      <div class="archive-title">
         <div class="archive-signature"><a href={url('about/')}>{nickname}</a><i></i><em lang="en">Archive</em></div>
         <h1>岁时录 <Seal/></h1>
         <p>写作与研究归档{span && <span>{span}</span>}</p>
       </div>
+      <Seascape archive/>
     </header>
     <section class="archive-columns">
       <aside class="archive-rail" aria-label="归档筛选">
