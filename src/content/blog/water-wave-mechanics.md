@@ -1,10 +1,15 @@
 ---
-title: "《Water Wave Mechanics for Engineers and Scientists》读书笔记"
-description: "从流体运动方程到小振幅波、长波、波谱与波浪力，附推导和插图。"
-date: "2026-12-02"
+title: 《Water Wave Mechanics for Engineers and Scientists》读书笔记
+description: 从流体运动方程到小振幅波、长波、波谱与波浪力，附推导和插图。
+date: 2026-12-02
 pinned: true
-category: "读书笔记"
-tags: ["Water Wave Mechanics", "流体力学", "波浪力"]
+category: 读书笔记
+tags:
+  - Water Wave Mechanics
+  - 流体力学
+  - 波浪力
+image: media/feature-78596a88-e732-41e2-a625-9ada56d9937d.webp
+imageAlt: Water wave mechanics for engineers and Scientists_Dean & Dalrymple
 ---
 
 **用于方便自己学习，结合书本使用最佳**
