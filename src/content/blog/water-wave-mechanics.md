@@ -8,7 +8,7 @@ tags:
   - Water Wave Mechanics
   - 流体力学
   - 波浪力
-image: media/feature-78596a88-e732-41e2-a625-9ada56d9937d.webp
+image: media/feature-be36e57e-adeb-43d9-a610-d192e67da442.webp
 imageAlt: Water wave mechanics for engineers and Scientists_Dean & Dalrymple
 ---
 
