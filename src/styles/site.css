@@ -109,7 +109,11 @@ body:has(dialog[open]) { overflow:hidden }
   .utilities { padding-left:14px; gap:0 }
   #navigation { gap:22px }
 }
-@media (max-width:780px) {
+@media (min-width:901px) and (max-width:1100px) {
+  #navigation { gap:18px }
+  .utilities { padding-left:12px; gap:0; margin-left:16px }
+}
+@media (max-width:900px) {
   .bar { height:66px }
   .brand { font-size:28px; gap:7px }
   .brand img { width:37px }
@@ -117,7 +121,7 @@ body:has(dialog[open]) { overflow:hidden }
   .utilities::before, #navigation { display:none }
   .utilities { margin-left:auto; padding:0 }
   .utilities button,.owner-link { width:clamp(34px,10vw,40px) }
-  #navigation.is-open { position:absolute; display:grid; grid-template-columns:repeat(3,1fr); text-align:center; width:100%; left:0; top:100%; padding:18px 5% 24px; gap:10px; border-block:1px solid var(--rule); background:var(--paper) }
+  #navigation.is-open { position:absolute; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); text-align:center; width:100%; left:0; top:100%; padding:18px 5% 24px; gap:10px; border-block:1px solid var(--rule); background:var(--paper) }
   #navigation a { justify-self:center; padding-inline:6px }
   .intro { padding:38px 0 28px }
   .intro h1 { font-size:31px; gap:13px }
@@ -132,6 +136,11 @@ body:has(dialog[open]) { overflow:hidden }
   .wrap { width:calc(100% - 44px) }
   .meta { font-size:12px; gap:6px 8px }
   .meta > * + *::before { margin-right:8px }
+}
+@media (max-width:420px) {
+  .mast .brand { font-size:clamp(20px,6.2vw,26px); letter-spacing:-.025em }
+  .mast .brand img { width:clamp(26px,8vw,32px) }
+  .mast .utilities button,.mast .owner-link { width:clamp(31px,9vw,38px) }
 }
 @media (prefers-reduced-motion:no-preference) {
   a,button { transition:color .18s ease }

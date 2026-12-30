@@ -12,6 +12,7 @@ import Icon from '../components/Icon.astro';
       <h2>你好，我是 {nickname}。</h2>
       <p>我在{site.university}读书。{site.intro.slice(1).join('')}</p>
       <p>我的研究方向涉及{site.field}。{site.focus}</p>
+      <a href={url('archive/')} class="link">岁时录 · 写作与研究归档 <Icon name="right" size={16}/></a>
       <a href={url('research/')} class="link">研究方向与论文 <Icon name="right" size={16}/></a>
     </section>
     <section>

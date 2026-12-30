@@ -1,0 +1,105 @@
+---
+import { Image } from 'astro:assets';
+import Shell from '../layouts/Shell.astro';
+import Seal from '../components/Seal.astro';
+import Icon from '../components/Icon.astro';
+import coast from '../assets/coast.png';
+import { collectArchive } from '../lib/archive-data';
+import { nickname, url } from '../site';
+import '../styles/archive.css';
+
+const {records,years,topics}=await collectArchive();
+const personal=records.filter(r=>!r.sample);
+const initialYears=years.filter(year=>personal.some(r=>r.year===year));
+const span=[...new Set([initialYears.at(-1),initialYears[0]].filter(Boolean))].join(' — ');
+const months=Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0'));
+const pad=(n:number)=>String(n).padStart(2,'0');
+const filters=[
+  {key:'year',name:'年份',english:'Years',values:years},
+  {key:'topic',name:'主题',english:'Topics',values:topics},
+];
+---
+<Shell title="岁时录 · 归档" section="archive" description={nickname+' 的个人归档，按年份、月份与主题回顾公开的写作和研究。'}>
+  <div class="wrap archive">
+    <header class="archive-banner">
+      <Image src={coast} widths={[480,800,1200,1600]} sizes="(max-width:620px) 90vw, 55vw" alt="" loading="eager"/>
+      <div>
+        <div class="archive-signature"><a href={url('about/')}>{nickname}</a><i></i><em lang="en">Archive</em></div>
+        <h1>岁时录 <Seal/></h1>
+        <p>写作与研究归档{span && <span>{span}</span>}</p>
+      </div>
+    </header>
+    <section class="archive-columns">
+      <aside class="archive-rail" aria-label="归档筛选">
+        {filters.map(({key,name,english,values})=><section class="archive-filter" data-filter-key={key}>
+          <h2>{name} <em lang="en">{english}</em></h2>
+          <label>{name}
+            <select aria-label={'选择'+name}>
+              <option value="">{'全部'+name}</option>
+              {values.map(v=><option value={v}>{v}</option>)}
+            </select>
+          </label>
+          <div class="archive-options">
+            {['',...values].map(v=>{
+              const count=personal.filter(r=>!v||(key==='year'?r.year===v:r.topics.includes(v))).length;
+              return <button type="button" data-value={v} aria-pressed={!v} hidden={!!v&&!count}>
+                <span>{v||'全部'+name}</span><small>{pad(count)}</small>
+              </button>;
+            })}
+          </div>
+        </section>)}
+        {personal.length!==records.length&&<label class="archive-samples"><input type="checkbox" id="archive-samples"/>包含示例作品</label>}
+      </aside>
+      <div class="archive-results">
+        <div class="archive-toolbar">
+          <div aria-live="polite" id="archive-count" tabindex="-1">共 {personal.length} 篇</div>
+          <button id="archive-reset" type="button" hidden>清除筛选</button>
+          <button id="archive-order" type="button" aria-pressed="false">
+            <Icon name="up" size={15}/><span>从新到旧</span>
+          </button>
+          <button id="archive-brief" type="button" aria-pressed="false">
+            <Icon name="list" size={16}/><span>显示摘要</span>
+          </button>
+        </div>
+        <p id="archive-empty" hidden={personal.length>0}>暂无符合条件的文章。</p>
+        <div id="volumes">
+          {years.map(year=>{
+            const items=records.filter(r=>r.year===year);
+            const count=items.filter(r=>!r.sample).length;
+            return <section class="volume" data-year={year} aria-label={year+' 年'} hidden={!count}>
+              <header class="volume-heading">
+                <h2>{year}</h2>
+                <span>{count} 篇</span>
+                <div class="calendar" role="group" aria-label={year+' 年各月篇数，点击月份筛选'} hidden>
+                  {months.map(month=><button data-month={month} type="button" aria-pressed="false"><i></i>{month}</button>)}
+                </div>
+              </header>
+              <div class="archive-entries">
+                {items.map(item=><article data-day={item.day} data-section={item.section} data-topics={JSON.stringify(item.topics)}
+                    data-sample={String(item.sample)} hidden={item.sample}>
+                  <time datetime={item.day}>{item.day.slice(5).replace('-','.')}</time>
+                  <div class="archive-copy">
+                    <h3><a href={item.href}>
+                      {item.sample&&<small>示例</small>}{item.book&&<span>{item.book} · </span>}{item.title}
+                    </a></h3>
+                    <div class="archive-details" hidden>
+                      <p>{item.description}</p>
+                      {item.tags.length>0&&<div class="archive-tags">
+                        {item.tags.map(topic=><button type="button" data-topic={topic}># {topic}</button>)}
+                      </div>}
+                    </div>
+                  </div>
+                  <button class="archive-category" type="button" data-topic={item.category}>{item.category}</button>
+                </article>)}
+              </div>
+            </section>;
+          })}
+        </div>
+      </div>
+    </section>
+    <noscript><style>.archive-rail,.archive-toolbar {display:none!important} .archive-columns {display:block!important}</style></noscript>
+  </div>
+</Shell>
+<script>
+  import '../lib/archive';
+</script>

@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, sep } from 'node:path';
 import assert from 'node:assert/strict';
+import { verifyArchive } from './verify-archive.mjs';
 import { verifySea } from './verify-sea.mjs';
 
 const files = (await readdir('dist', {recursive:true})).map(file => file.split(sep).join('/'));
@@ -183,6 +184,7 @@ try {
   await page.keyboard.press('Escape');
   assert(!(await page.locator('#viewer').isVisible()));
   console.log('Reader font, paper, immersive mode, resume, chapters & photo viewer OK');
+  await verifyArchive(page,base);
   assert.deepEqual([...new Set(errors)],[]);
 } finally {
   await browser.close();
