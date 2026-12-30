@@ -15,13 +15,13 @@ const contents={
 const types={'.js':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html;charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml','.webp':'image/webp'};
 const results=[];
 let owner=false;
-let revision='before';
+let revision='a'.repeat(40);
 let committed=0;
 const encoded=[];
 const writes=[];
 const errors=[];
 const blobs=new Map();
-const vault={revision:'private-before',writes:[],encoded:[],safe:true};
+const vault={revision:'b'.repeat(40),writes:[],encoded:[],safe:true};
 const marker='github_pat_'+'simulated-only';
 
 async function mockApi(url,req,route){
@@ -37,6 +37,14 @@ async function mockApi(url,req,route){
     if(relative==='/user')return reply({id:owner?165023332:1,login:owner?'xcdcyq':'visitor'});
     if(privateStore&&relative==='')return reply({id:1516561986,full_name:'xcdcyq/quinny-private',private:vault.safe,has_pages:false,owner:{id:165023332},permissions:{push:true},default_branch:'main'});
     if(relative==='')return reply({full_name:'xcdcyq/quinny',owner:{id:165023332},permissions:{push:true},default_branch:'main'});
+    if(relative==='/commits'){
+      assert.equal(url.searchParams.get('sha'),store.revision);
+      return reply([{sha:store.revision,commit:{committer:{date:'2026-05-01T12:00:00Z'},message:'Latest'}},{sha:'f'.repeat(40),commit:{committer:{date:'2026-04-01T12:00:00Z'},message:'First version'}}]);
+    }
+    if(relative.startsWith('/contents/')){
+      assert.match(url.searchParams.get('ref'),/^[a-f0-9]{40}$/);
+      return route.fulfill({headers,body:contents[relative.slice(10)]||mockEntry('随笔'),contentType:'text/plain;charset=utf-8'});
+    }
     if(relative==='/git/ref/heads/main')return reply({object:{sha:store.revision}});
     if(relative==='/git/commits/'+store.revision)return reply({tree:{sha:'current'}});
     if(relative==='/git/trees/current')return reply({tree:Object.keys(privateStore?{}:contents).map((path,i)=>({path,type:'blob',sha:'item'+i}))});
@@ -64,7 +72,7 @@ async function mockApi(url,req,route){
     }
     if(relative==='/git/commits'){
       assert.deepEqual(body.parents,[store.revision]);
-      return reply({sha:'update'+store.writes.length});
+      return reply({sha:store.writes.length.toString(16).padStart(40,privateStore?'c':'d')});
     }
   }
   if(req.method()==='PATCH'&&relative==='/git/refs/heads/main'){
@@ -188,6 +196,11 @@ try {
   await page.click('[data-key="blog/tide-line"]');
   await page.waitForSelector('#editor');
   await screen('editor');
+  await page.click('#history');
+  await page.waitForSelector('#restore-version:enabled');
+  assert.equal(await page.textContent('#version-body'),'测试正文');
+  await screen('version dialog');
+  await page.click('#version-close');
   await page.fill('#title','修改后的随笔');
   await page.fill('#body','## 你好\n\n网页编辑演示');
   await page.click('button[data-format="strong"]');
@@ -198,6 +211,24 @@ try {
   await page.fill('#picture-alt','图注测试');
   await page.setInputFiles('#inline-images',['src/assets/shore.png','src/assets/lake.png']);
   await page.waitForFunction(()=>document.querySelectorAll('#rendered img').length===2);
+  const originalOrder=await page.inputValue('#body');
+  await page.locator('#inline-art figure').first().getByText('后移').click();
+  assert.notEqual(await page.inputValue('#body'),originalOrder);
+  await page.locator('#inline-art figure').first().getByText('裁剪').click();
+  await page.selectOption('#ratio','1');
+  await page.fill('#pixels','340');
+  assert.equal(await page.textContent('#resolution'),'340 × 340 像素');
+  await page.click('#crop-apply');
+  await page.waitForFunction(()=>document.querySelector('#draft-state').textContent.includes('本机已保存'));
+  const revised=await page.inputValue('#body');
+  await page.click('#back');
+  await page.click('#accept');
+  await page.click('[data-shelf=drafts]');
+  await page.locator('#recovery-rows').getByText('继续写作').click();
+  await page.waitForSelector('#editor');
+  assert.equal(await page.inputValue('#body'),revised);
+  assert.equal(await page.inputValue('#picture-alt'),'图注测试');
+  assert(await page.isChecked('#pinned'));
   await save('editor');
   assert.equal(writes[1].length,4);
   const featured=writes[1].at(-1).path;
@@ -299,7 +330,19 @@ try {
   await page.click('#accept');
   await page.waitForSelector('#library');
   assert.equal(await page.locator('[data-key="blog/arrival"]').count(),0);
-  assert.deepEqual(writes.at(-1),[{path:'src/content/blog/arrival.md',mode:'100644',type:'blob',sha:null}]);
+  assert.deepEqual(writes.at(-1)[0],{path:'src/content/blog/arrival.md',mode:'100644',type:'blob',sha:null});
+  assert.match(writes.at(-1)[1].path,/^\.quinny\/trash\//);
+  await page.click('[data-shelf=trash]');
+  await page.locator('.record-row').filter({hasText:'公开'}).getByText('预览与恢复').click();
+  await page.click('#restore-version');
+  await page.click('#accept');
+  await page.waitForSelector('[data-key="blog/arrival"]');
+  assert.equal(writes.at(-1)[1].sha,null);
+  await page.click('[data-shelf=trash]');
+  await page.locator('.record-row').filter({hasText:'仅自己可见'}).getByText('清除记录').click();
+  await page.click('#accept');
+  await page.waitForFunction(()=>document.querySelector('#recovery-rows').textContent.includes('空的'));
+  assert.equal(vault.writes.at(-1)[0].sha,null);
   await page.click('#art-tab');
   await screen('gallery');
   const remove=async (id,blockedBy)=>{

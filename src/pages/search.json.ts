@@ -1,4 +1,4 @@
-import { chapters, href, notes } from '../lib/content';
+import { chapters, date, href, notes } from '../lib/content';
 export async function GET() {
   const entries = [...await notes(), ...await chapters()];
   return Response.json(entries.map(entry => {
@@ -8,8 +8,10 @@ export async function GET() {
     return {
       href: href(entry),
       title: entry.data.title,
-      category,
-      content: [entry.data.title, category, ...citation, ...tags, entry.data.description, entry.body].join(' ').toLowerCase(),
+      category, date:date(entry), group:entry.collection, tags,
+      content: [...citation, entry.data.description, entry.body].join(' ')
+        .replace(/!\[([^\]]*)\]\([^)]+\)/g,'$1').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1')
+        .replace(/[\s#*]+/g,' ').trim(),
     };
   }));
 }

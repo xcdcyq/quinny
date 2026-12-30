@@ -1,3 +1,4 @@
+import { action, cropImage, sortable } from './image-tools';
 import { url, type Profile } from '../site';
 import { asChange, newUpload, preview, showSelection, shelfFor, type Upload } from './artwork';
 import { mediaPath, settings, type Change } from './repository';
@@ -93,6 +94,7 @@ function refresh(){
   el('mini').querySelector<HTMLElement>('[data-sea]')!.hidden=background!=='coast';
   el('coast-hint').hidden=background!=='coast';
   cover.hidden=background==='plain'||background==='coast';
+  button('crop-cover').hidden=cover.hidden;
   if(!cover.hidden&&source&&cover.dataset.art!==source.id)void preview(source,cover);
   cover.style.objectPosition='50% '+input('position').value+'%';
   el('position-label').hidden=background==='coast'||background==='plain';
@@ -134,7 +136,7 @@ export function bindAppearance(change:()=>void,error:(e:unknown)=>void){
           input('picture-alt').value='';
           input('picture').value=nextFeature.id;
           renderPictures();
-          change();
+          input('picture').dispatchEvent(new Event('input',{bubbles:true}));
           return;
         }
         if(name==='avatar'){
@@ -147,6 +149,26 @@ export function bindAppearance(change:()=>void,error:(e:unknown)=>void){
         update();
       }catch(e){error(e)}
       finally{desk.inert=false;owner.querySelector<HTMLButtonElement>('#pick-'+name)?.focus({preventScroll:true})}
+    };
+  }
+  for(const kind of ['picture','cover']){
+    button('crop-'+kind).onclick=async()=>{
+      try{
+        const image=img(kind==='picture'?'feature-image':'mini-image');
+        const result=await cropImage(image.getAttribute('src')||'');
+        if(!result)return;
+        if(kind==='picture'){
+          nextFeature=newUpload('feature',result);
+          input('picture').value=nextFeature.id;
+          renderPictures();
+          input('picture').dispatchEvent(new Event('input',{bubbles:true}));
+        }else{
+          nextBackground=newUpload('background',result);
+          background=nextBackground.id;
+          renderBackgrounds();
+          update();
+        }
+      }catch(e){error(e)}
     };
   }
   button('clear-picture').onclick=()=>selectPicture('');
@@ -173,7 +195,7 @@ function updateFeature(){
   const visible=!!current&&!!tile&&value('kind')!=='literature';
   syncButtons('picture',current);
   el('picture-caption').hidden=!visible;
-  button('clear-picture').hidden=!visible;
+  button('crop-picture').hidden=button('clear-picture').hidden=!visible;
   el('feature-preview').hidden=!visible;
   const image=img('feature-image');
   if(visible&&tile){
@@ -256,7 +278,7 @@ export function bindInlineImages(){
     text('image-hint','正在处理图片…');
     try{
       const batch=new Map<string,string>();
-      let size=[...pendingImages.values()].reduce((n,v)=>n+v.length,0);
+      let size=[...pendingImages].reduce((n,[path,data])=>n+(field.value.includes(path)?data.length:0),0);
       for(const file of files){
         const data=await compress(file,false);
         size+=data.length;
@@ -283,7 +305,36 @@ export function bindInlineImages(){
   };
 }
 
+const draftFields=['title','day','description','kind','visibility','slug','body','category','tags','featured','picture','picture-alt','authors','venue','original','pdf-url','book','chapter'];
+export function captureEditor(){
+  const fields=Object.fromEntries(draftFields.map(key=>[key,input(key).value]));
+  const inline=[...pendingImages].filter(([path])=>fields.body.includes(path));
+  return {fields,metadata,inline,feature:fields.picture===nextFeature?.id?nextFeature:undefined,
+    sample:input('sample').checked,pinned:input('pinned').checked,pdf:input('pdf-file').files?.[0]};
+}
+export function applyDraft(snapshot:ReturnType<typeof captureEditor>){
+  for(const key of draftFields)input(key).value=snapshot.fields[key]??'';
+  input('category').readOnly=false;
+  stripKey='';
+  metadata=snapshot.metadata;
+  pendingImages.clear();
+  for(const [key,data] of snapshot.inline)pendingImages.set(key,data);
+  nextFeature=snapshot.feature;
+  input('sample').checked=snapshot.sample;
+  el('sample-line').hidden=!snapshot.sample;
+  input('pinned').checked=snapshot.pinned;
+  if(snapshot.pdf){
+    const transfer=new DataTransfer();
+    transfer.items.add(snapshot.pdf);
+    input('pdf-file').files=transfer.files;
+  }
+  renderPictures();
+  switchKind();
+  renderPreview();
+}
+
 export function fillEditor(key:string,raw:string,kind='blog',images=new Map<string,string>()){
+  stripKey='';
   savedImages=images;
   originalKey=key;
   const match=raw.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/);
@@ -399,7 +450,67 @@ export function serialize(validate=true,attachment?:Change) {
   return {key,raw,title:{key,title:value('title'),day:value('day'),sample:!!header.sample,category:header.category as string|undefined},isNew:!originalKey};
 }
 
+let stripKey='';
+function inlineTools(){
+  const field=el<HTMLTextAreaElement>('body');
+  const strip=el('inline-art');
+  const entries=()=>{
+    const src=field.value;
+    const pattern=/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*$|`+[^\n`]*`+|!\[([^\]\n]*)\]\((\/media\/[\w-]+\.(?:webp|png|jpe?g))\)/gim;
+    return [...src.matchAll(pattern)].filter(match=>match[3]);
+  };
+  const images=entries();
+  const key=JSON.stringify(images.map(match=>match[0]));
+  if(key===stripKey)return;
+  stripKey=key;
+  strip.replaceChildren();
+  strip.hidden=!images.length;
+  if(!images.length)return;
+  const label=document.createElement('p');
+  label.className='hint';
+  label.textContent='正文插图 · 拖动或用前后移动按钮调整顺序，图注随图移动。移除只删除本处引用。';
+  strip.append(label);
+  function apply(values:string[]){
+    const matches=entries();
+    if(JSON.stringify(matches.map(match=>match[0]))!==key)return;
+    let result=field.value;
+    for(let i=matches.length-1;i>=0;i--){
+      const m=matches[i],start=m.index!;
+      result=result.slice(0,start)+values[i]+result.slice(start+m[0].length);
+    }
+    field.setRangeText(result,0,field.value.length,'preserve');
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+    inlineTools();
+  }
+  function move(from:number,to:number){
+    const order=images.map(m=>m[0]);
+    order.splice(to,0,order.splice(from,1)[0]);
+    apply(order);
+  }
+  images.forEach((match,index)=>{
+    const path=match[3],row=document.createElement('figure'),tools=document.createElement('figcaption');
+    const image=new Image();
+    image.draggable=false;image.loading='lazy';
+    image.alt=match[2]||'插图 '+(index+1);
+    image.src=pendingImages.get(path)??savedImages.get(path)??url(path);
+    sortable(row,tools,index,images.length,move);
+    tools.append(action('裁剪',async()=>{
+      try{
+        const result=await cropImage(image.src);
+        if(!result)return;
+        const total=[...pendingImages].reduce((sum,[id,data])=>sum+(field.value.includes(id)?data.length:0),result.length);
+        if(total>45000000)throw Error('插图总量过大，请先保存当前文章。');
+        const next='/media/inline-'+crypto.randomUUID()+'.webp';
+        pendingImages.set(next,result);
+        apply(images.map((m,i)=>index===i?m[0].replace('('+path+')','('+next+')'):m[0]));
+      }catch(e){text('image-hint',e instanceof Error?e.message:'裁剪失败')}
+    }),action('移除',()=>apply(images.map((m,i)=>i===index?'':m[0]))));
+    row.append(image,tools);
+    strip.append(row);
+  });
+}
 export function renderPreview(){
+  inlineTools();
   updateFeature();
   text('article-title',value('title')||'未命名文章');
   text('paper-preview',value('kind')==='research'?[value('authors'),value('venue'),'摘要\n'+value('description'),value('original'),input('pdf-file').files?.[0]?.name||value('pdf-url')].filter(Boolean).join('\n\n'):'');

@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readdir, mkdir, cp, readFile, writeFile, unlink, stat } from 'node:fs/promises';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve, join, sep, dirname, extname } from 'node:path';
 
@@ -14,7 +14,9 @@ const origin='http://127.0.0.1:'+port;
 const content='src/content/';
 const profile='src/profile.json';
 const isEntry=path=>/^src\/content\/(blog|research|literature)\/(?!.*(?:_drafts|private|drafts)\/)[\p{L}\d_-]+(?:\/[\p{L}\d_-]+)*\.md$/u.test(path);
-const isArt=path=>/^public\/media\/(?:cover|(?:background|feature)-[a-f0-9-]{36})\.webp$/.test(path);
+const isTrash=path=>/^\.quinny\/trash\/[a-f0-9-]{36}\.json$/.test(path);
+const historyDir=path=>join(sandbox,'.quinny/history',createHash('sha256').update(path).digest('hex'));
+const isArt=path=>/^public\/media\/(?:cover|(?:background|feature|photo)-[a-f0-9-]{36})\.webp$/.test(path);
 const isPhoto=path=>isArt(path)||/^public\/media\/(avatar|cover|inline-[a-f0-9-]{36})\.webp$/.test(path);
 const isPdf=path=>/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(path);
 let revision=randomUUID();
@@ -54,7 +56,11 @@ async function catalog(){
   const files={};
   for (const name of await readdir(join(sandbox,content),{recursive:true})){
     const path=content+name.split(sep).join('/');
-    if(isEntry(path)) files[path]=revision;
+    if(isEntry(path))files[path]=createHash('sha256').update(await readFile(join(sandbox,path))).digest('hex');
+  }
+  for(const file of await readdir(join(sandbox,'.quinny/trash')).catch(()=>[])){
+    const path='.quinny/trash/'+file;
+    if(isTrash(path))files[path]=revision;
   }
   for(const file of await readdir(join(sandbox,'public/media')).catch(()=>[])){
     const path='public/media/'+file;
@@ -65,17 +71,28 @@ async function catalog(){
 async function save(changes){
   if(!Array.isArray(changes) || !changes.length) throw Error('Unexpected changes');
   const previous=new Map();
+  const backups=[];
+  for(const {path} of changes){
+    if(typeof path!=='string'||!isEntry(path))continue;
+    const src=join(sandbox,path);
+    const version=await stat(src).catch(()=>null);
+    if(version){
+      const directory=historyDir(path);
+      await mkdir(directory,{recursive:true});
+      backups.push({path:join(directory,revision+'.json'),data:JSON.stringify({date:version.mtime.toISOString(),text:await readFile(src,'utf8')})});
+    }
+  }
   try{
     for(const {path,value,binary,remove} of changes) {
       if(remove){
-        if(typeof path!=='string'||(!isEntry(path)&&!isArt(path))||binary||changes.length!==1)throw Error('Invalid deletion');
+        if(typeof path!=='string'||(!isEntry(path)&&!isArt(path)&&!isTrash(path))||binary)throw Error('Invalid deletion');
         const dest=resolve(sandbox,path);
-        if(!dest.startsWith(sandbox+sep))throw Error('Invalid target');
+        if(!dest.startsWith(sandbox+sep)||previous.has(dest))throw Error('Invalid target');
         previous.set(dest,await readFile(dest));
         await unlink(dest);
         continue;
       }
-      if(typeof path!=='string' || typeof value!=='string' || (binary?!isPhoto(path)&&!isPdf(path):path!==profile&&!isEntry(path))) throw Error('Invalid path');
+      if(typeof path!=='string' || typeof value!=='string' || (binary?!isPhoto(path)&&!isPdf(path):path!==profile&&!isEntry(path)&&!isTrash(path))) throw Error('Invalid path');
       if(path===profile) JSON.parse(value);
       const dest=resolve(sandbox,path);
       if(!dest.startsWith(sandbox+sep)||previous.has(dest)) throw Error('Invalid target');
@@ -88,6 +105,7 @@ async function save(changes){
       await writeFile(dest,bytes);
     }
     await build();
+    for(const backup of backups)await writeFile(backup.path,backup.data);
   } catch(error){
     for (const [file,data] of previous) {
       if(data===null) await unlink(file).catch(()=>{});
@@ -128,7 +146,20 @@ createServer(async (req,res)=>{
       if(busy) return send(409);
       if(data.action==='open')return send(200,JSON.stringify(await catalog()));
       if(data.revision!==revision) return send(409);
-      if(data.action==='read' && (data.path===profile||isEntry(data.path))) {
+      if(data.action==='history' && isEntry(data.path)){
+        const dir=historyDir(data.path);
+        const items=[];
+        for(const name of await readdir(dir).catch(()=>[])){
+          if(!/^[a-f0-9-]{36}\.json$/.test(name))continue;
+          items.push({date:JSON.parse(await readFile(join(dir,name),'utf8')).date,id:name.slice(0,-5),message:'本地修改前的版本'});
+        }
+        const offset=(Math.max(1,Number(data.page))-1)*20;
+        return send(200,JSON.stringify({items:items.sort((a,b)=>b.date.localeCompare(a.date)).slice(offset,offset+20)}));
+      }
+      if(data.action==='version' && isEntry(data.path)&&/^[a-f0-9-]{36}$/.test(data.id)){
+        return send(200,await readFile(join(historyDir(data.path),data.id+'.json')));
+      }
+      if(data.action==='read' && (data.path===profile||isEntry(data.path)||isTrash(data.path))) {
         const text=await readFile(join(sandbox,data.path),'utf8');
         return send(200,JSON.stringify({text}));
       }

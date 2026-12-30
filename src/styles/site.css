@@ -87,12 +87,21 @@ h1,h2,h3 { font-weight:600; line-height:1.45; text-wrap:balance }
 dialog { color:var(--ink); border:1px solid var(--rule); padding:0; background:var(--paper); width:min(90%,610px); max-height:78dvh; overscroll-behavior:contain }
 dialog::backdrop { background:#0d1e1bbc }
 body:has(dialog[open]) { overflow:hidden }
-#search { margin:14vh auto }
+#search { margin:9dvh auto; width:min(92%,670px); max-height:82dvh }
+#search[open] { display:flex; flex-direction:column }
 #search form { display:flex; align-items:center; padding:16px 20px; gap:15px; border-bottom:1px solid var(--rule) }
 #search input { flex:1; min-width:0; outline:none }
 #search button { width:35px; height:35px }
-#results { padding:12px 24px 20px }
-#results a { display:flex; gap:10px; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--faint) }
+#search .search-filters { display:flex; align-items:center; flex-wrap:wrap; gap:18px; padding:6px 22px; border-bottom:1px solid var(--faint) }
+#search .search-filters button { width:auto; font:14px/2 var(--sans); color:var(--muted); border-bottom:2px solid transparent }
+#search .search-filters [aria-pressed=true] { color:var(--green); border-color:currentColor }
+#results { padding:12px 22px 18px; overflow:auto; overscroll-behavior:contain }
+#results a { display:block; padding:13px 4px; border-bottom:1px solid var(--faint); overflow-wrap:anywhere }
+#results a:is([data-active],:hover,:focus-visible) { background:var(--tint) }
+#results b,#results small,#results span { display:block }
+#results b { font-weight:600; line-height:1.65 }
+#results span { color:var(--text); font:14px/1.85 var(--sans); margin-top:5px }
+#results mark { color:var(--green); background:color-mix(in srgb,var(--green) 11%,var(--paper)); font-weight:600 }
 #results a:last-child { border:0 }
 #results p,#results small { color:var(--muted); font:13px/2 var(--sans); flex:none }
 @media (max-width:1000px) {

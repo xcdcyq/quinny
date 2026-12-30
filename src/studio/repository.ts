@@ -11,7 +11,11 @@ export const mediaPath = (name: string) => 'public/media/'+name+'.webp';
 export const notePath = (key:string) => 'src/content/'+key+'.md';
 export type Change = { path:string; value:string; binary?:boolean; remove?:false } | { path:string; remove:true; binary?:never; value?:never };
 export interface Snapshot { revision:string; files:Record<string,string> }
+export type Version={id:string;date:string;message:string};
+export const isTrash=(path:string)=>/^\.quinny\/trash\/[a-f0-9-]{36}\.json$/.test(path);
 export interface Repository {
+  history(path:string,page:number):Promise<Version[]>;
+  at(path:string,id:string):Promise<string>;
   open():Promise<Snapshot>;
   read(path:string):Promise<string>;
   binary?(path:string):Promise<string>;
@@ -19,7 +23,7 @@ export interface Repository {
   close():void;
 }
 export function isArtwork(path:string){
-  return /^public\/media\/(?:cover|(?:background|feature)-[a-f0-9-]{36})\.webp$/.test(path);
+  return /^public\/media\/(?:cover|(?:background|feature|photo)-[a-f0-9-]{36})\.webp$/.test(path);
 }
 export function isEntry(path:string) {
   return /^src\/content\/(blog|research|literature)\/(?!.*(?:_drafts|drafts|private)\/)(?!.*\.draft\.md$)[\p{L}\d_/-]+\.md$/u.test(path);
@@ -48,6 +52,8 @@ export function localCopy():Repository {
       session=(await api({action:'login'})).session;
       return state=await api({action:'open'});
     },
+    async history(path,page){return (await api({action:'history',path,page,revision:state.revision})).items},
+    async at(path,id){return (await api({action:'version',path,id,revision:state.revision})).text},
     async read(path) { return (await api({action:'read',path,revision:state.revision})).text; },
     async save(changes) { return state=await api({action:'save',changes,revision:state.revision}); },
     close() {
@@ -62,11 +68,11 @@ export function github(token:string,vault=false):Repository {
   let state:Snapshot;
   let tree:string;
   const root = '/repos/'+name;
-  async function request(path:string, method='GET', data?:object) {
+  async function request(path:string, method='GET', data?:object, raw=false) {
     if(!official || !token) throw new Error('此处不能连接发布账号。');
     const answer=await fetch('https://api.github.com'+path,{
       method, redirect:'error', cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer',
-      headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'},
+      headers:{Authorization:'Bearer '+token,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json','Content-Type':'application/json'},
       body:data?JSON.stringify(data):undefined
     });
     if(!answer.ok){
@@ -75,6 +81,7 @@ export function github(token:string,vault=false):Repository {
       if(answer.status===403 || answer.status===404) throw new Error('无法访问 '+name+'，请检查令牌的 Contents 读写权限。');
       throw new Error('GitHub 暂时没有完成请求，请检查仓库和网络后再试。');
     }
+    if(raw&&answer.status===200)return answer.text();
     return answer.json();
   }
   const head=()=>request(root+'/git/ref/heads/main').then(r=>r.object.sha as string);
@@ -111,6 +118,18 @@ export function github(token:string,vault=false):Repository {
       await checkRepository();
       return snapshot();
     },
+    async history(path,page){
+      if(!isEntry(path))throw Error('文章路径无效。');
+      const query=new URLSearchParams({path,sha:state.revision,per_page:'20',page:String(page)});
+      const items=await request(root+'/commits?'+query);
+      return items.map((entry:{sha:string;commit:{message:string;committer:{date:string}}})=>({
+        id:entry.sha,message:entry.commit.message.split('\n')[0],date:entry.commit.committer.date
+      }));
+    },
+    async at(path,id){
+      if(!isEntry(path)||!/^([a-f0-9]{40}|[a-f0-9]{64})$/.test(id))throw Error('版本无效。');
+      return request(root+'/contents/'+path.split('/').map(encodeURIComponent).join('/')+'?ref='+id,'GET',undefined,true);
+    },
     binary,
     async read(path) {
       return new TextDecoder().decode(Uint8Array.from(atob(await binary(path)), c=>c.charCodeAt(0)));
@@ -118,8 +137,8 @@ export function github(token:string,vault=false):Repository {
     async save(changes,message) {
       if(vault)await checkRepository();
       if(!changes.length || changes.some(c=>c.remove ?
-        (!isEntry(c.path)&&!isArtwork(c.path)) || !state.files[c.path] : c.binary ?
-        c.path!==mediaPath('avatar') && !isArtwork(c.path) && !/^public\/media\/inline-[a-f0-9-]{36}\.webp$/.test(c.path) && !/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(c.path) : c.path!==settings && !isEntry(c.path))) throw new Error('不支持的文件。');
+        (!isEntry(c.path)&&!isArtwork(c.path)&&!isTrash(c.path)) || !state.files[c.path] : c.binary ?
+        c.path!==mediaPath('avatar') && !isArtwork(c.path) && !/^public\/media\/inline-[a-f0-9-]{36}\.webp$/.test(c.path) && !/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(c.path) : c.path!==settings && !isEntry(c.path) && !isTrash(c.path))) throw new Error('不支持的文件。');
       if(await head()!==state.revision) throw new Error(conflict);
       const files={...state.files};
       const items=[];

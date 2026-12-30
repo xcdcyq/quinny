@@ -1,9 +1,14 @@
-import { url, type Profile } from '../site';
+import { caption, gallery } from './photos';
+import { url, type Photo, type Profile } from '../site';
+import * as localDrafts from './drafts';
+import { describe, purge, recycle, restore, trash, type Deleted } from './recovery';
+import { dateLabel, showVersions } from './versions';
+import { applyDraft } from './forms';
 import { bindTheme } from '../lib/theme';
 import { asChange, checkUsage, configure, drawGallery, newUpload, rememberArt, shelfFor, type Role } from './artwork';
 import { paperAttachment, compress, featureUpload, previewTheme, renderPictures } from './forms';
-import { documents, loadPrivate, previews, removeDocument, storeDocument, type Shelf, type Document } from './library';
-import { github, localCopy, loadProfile, notePath, localhost, official, repo, settings, isEntry, type Repository } from './repository';
+import { documents, loadPrivate, previews, storeDocument, type Shelf, type Document } from './library';
+import { github, localCopy, loadProfile, notePath, localhost, official, repo, settings, isEntry, type Change, type Repository } from './repository';
 import { editorKind, bindInlineImages, inlineChanges, el, input, button, form, text, bindAppearance, fillProfile, profileChanges, rememberUploads, fillEditor, switchKind, renderPreview, serialize, download, type Title } from './forms';
 
 
@@ -55,7 +60,14 @@ async function ask(title:string,copy:string,ok:string){
     dialog.onclose=()=>resolve(dialog.returnValue==='yes');
   });
 }
-const discard=()=>!dirty||ask('放弃未保存的修改？','离开后，本次没有保存的修改将丢失。','放弃修改');
+async function discard(){
+  if(!dirty)return true;
+  if(!el('editor').hidden){
+    const ok=await localDrafts.flush();
+    return ask(ok?'离开编辑器？':'草稿未能保存，仍要离开？',ok?'修改保存在「文章管理 → 本机草稿」，可以稍后继续。':'请先下载文稿，避免丢失未保存的内容。','离开编辑器');
+  }
+  return ask('放弃未保存的修改？','离开后，本次没有保存的修改将丢失。','放弃修改');
+}
 const confirmSave=(label:string)=>ask(
   localhost?'保存到本地预览？':'确认公开发布？',
   localhost?label+'只会写入这台电脑的预览副本，线上网站保持原样。':
@@ -73,7 +85,7 @@ function show(view:'profile'|'library'|'editor'|'art'){
   configure(published,vault,profile);
   if(view==='art')refreshGallery();
   if(view==='profile')fillProfile(profile);
-  if(view==='library')list();
+  if(view==='library')showShelf('entries');
   window.scrollTo(0,0);
 }
 function saved(path:string){
@@ -106,6 +118,91 @@ function list(){
   }
   if(!entries.children.length)entries.textContent='没有匹配的文章。';
 }
+function recordRow(title:string,info:string,actions:[string,()=>void][]){
+  const row=document.createElement('article');
+  row.className='record-row';
+  const name=document.createElement('b'),meta=document.createElement('small'),copy=document.createElement('div');
+  const tools=document.createElement('div');tools.className='inline-actions';
+  name.textContent=title;meta.textContent=info;copy.append(name,meta);
+  for(const [label,run] of actions){
+    const action=document.createElement('button');
+    action.textContent=label;action.type='button';action.onclick=run;
+    tools.append(action);
+  }
+  row.append(copy,tools);el('recovery-rows').append(row);
+}
+let shelfRequest=0;
+async function showShelf(name:string){
+  const request=++shelfRequest;
+  for(const b of document.querySelectorAll<HTMLButtonElement>('[data-shelf]'))b.setAttribute('aria-pressed',String(b.dataset.shelf===name));
+  el('saved-list').hidden=name!=='entries';
+  el('recovery-list').hidden=name==='entries';
+  const rows=el('recovery-rows');
+  rows.replaceChildren();
+  if(name==='entries'){list();return}
+  text('recovery-info','正在读取…');
+  try{
+    if(name==='drafts'){
+      const items=await localDrafts.drafts();
+      if(request!==shelfRequest)return;
+      text('recovery-info','仅保存在本机当前浏览器，清除站点数据会同时删除草稿。'+(!vault&&!localhost?'私密草稿需要连接私有仓库。':''));
+      for(const item of items){
+        if(item.secret&&!vault)continue;
+        recordRow(item.title,dateLabel(item.date)+(item.secret?' · 私密草稿':''),[
+          ['继续写作',()=>pending('正在载入草稿…',()=>resumeDraft(item))],
+          ['删除草稿',async()=>{
+            if(await ask('删除本机草稿？','将删除《'+item.title+'》的本机草稿及未上传的附件。此操作无法撤销。','确认删除')){
+              await pending('正在删除草稿…',async()=>{await localDrafts.erase(item.id);await showShelf('drafts');notice('本机草稿已删除。')});
+            }
+          }]
+        ]);
+      }
+    }else{
+      const records=[...await trash(published),...(vault?await trash(vault):[])];
+      if(request!==shelfRequest)return;
+      text('recovery-info','可恢复启用回收站后移除的文章。清除记录不会擦除 Git 历史。');
+      for(const row of records.sort((a,b)=>b.date.localeCompare(a.date))){
+        recordRow(row.title,dateLabel(row.date)+(row.shelf.private?' · 仅自己可见':' · 公开'),[
+          ['预览与恢复',()=>versions(row,row)],
+          ['清除记录',async()=>{
+            if(await ask('清除回收站记录？','《'+row.title+'》将无法再从本页恢复，附件保留。','确认删除')){
+              await pending('正在移除记录…',async()=>{await purge(row);await showShelf('trash');notice('记录已清除。')});
+            }
+          }]
+        ]);
+      }
+    }
+    if(!rows.children.length)rows.textContent=name==='drafts'?'暂无本机草稿。':'回收站是空的。';
+  }catch{if(request===shelfRequest)text('recovery-info','读取失败，请检查浏览器存储或仓库权限后重试。')}
+}
+async function resumeDraft(item:localDrafts.Draft){
+  const origin=shelfFor(item.originalPrivate);
+  const field=item.editor.fields;
+  const path=notePath(item.key);
+  const conflict=item.key&&(!origin.state.files[path]||item.base!==origin.state.files[path]);
+  if(conflict&&!await ask('原文已变更或被删除','为避免覆盖，将把草稿作为一篇新文章打开。请另填永久链接。','打开副本'))return;
+  const current=item.key&&!conflict?{key:item.key,title:item.title,shelf:origin}:null;
+  const raw=current?await origin.source.read(path):'';
+  startEditor(current,raw,await previews(origin,raw+'\n'+field.body));
+  applyDraft(item.editor);
+  if(conflict)input('slug').value='';
+  localDrafts.begin(current,item);
+  visibility();dirty=true;
+}
+async function versions(current:Document,deleted?:Deleted){
+  await showVersions(current,deleted,async raw=>{
+    const {shelf,key}=current;
+    const scope=localhost?'本机预览':shelf.private?'私有仓库':'公开网站';
+    if(!await ask('确认恢复？','将把《'+describe(key,raw).title.title+'》恢复到'+scope+'。'+(deleted?'':'当前版本会留在历史中。')+(dirty?'未保存的编辑将保留在本机草稿中。':''),'确认恢复'))return;
+    el<HTMLDialogElement>('versions').close();
+    await pending('正在恢复文章…',async()=>{
+      if(dirty&&!await localDrafts.flush())throw Error('草稿保存失败，请先备份当前修改。');
+      await restore(shelf,key,raw,deleted?.marker);
+      editing=null;show('library');
+      notice('已恢复至'+scope+'。'+(!localhost&&!shelf.private?'正在重新构建。':''));
+    });
+  });
+}
 function visibility(){
   const privateMode=input('visibility').value==='private';
   const moving=editing && editing.shelf.private!==privateMode;
@@ -117,7 +214,8 @@ function visibility(){
 function startEditor(current:Document|null,raw:string,images=new Map<string,string>()){
   editing=current;
   input('visibility').value=current?.shelf.private||(!current&&vault&&input('visibility-filter').value==='private')?'private':'public';
-  button('remove-entry').hidden=!current;
+  button('history').hidden=button('remove-entry').hidden=!current;
+  localDrafts.begin(current);
   fillEditor(current?.key||'',raw,input('category-filter').value||'blog',images);
   visibility();
   show('editor');
@@ -134,13 +232,14 @@ async function deleteArticle(){
   if(!current||busy)return;
   const scope=localhost?'本地副本':current.shelf.private?'私有仓库':'公开博客';
   const effect=localhost?'不会影响线上网站。':'构建完成后更新网站。附件和 Git 历史会保留。';
-  if(!await ask('删除文章？','将从'+scope+'删除《'+current.title+'》。'+
-    (current.shelf.private?'附件和 Git 历史会保留。':effect)+(dirty?'未保存的修改也会丢失。':''),'确认删除'))return;
-  await pending('正在删除文章…',async()=>{
-    await removeDocument(current);
+  if(!await ask('移入回收站？','《'+current.title+'》将从'+scope+'移入回收站。'+
+    (current.shelf.private?'仅在私有仓库中保留恢复记录。':effect)+(dirty?'本次编辑将保留为本机草稿。':''),'移入回收站'))return;
+  await pending('正在移入回收站…',async()=>{
+    if(dirty&&!await localDrafts.flush())throw Error('草稿保存失败，请先下载当前文稿。');
+    await recycle(current);
     editing=null;
     show('library');
-    notice(!localhost&&!current.shelf.private?'删除已提交，等待网站重新构建。':'文章已删除。');
+    notice('已移入回收站。'+(!localhost&&!current.shelf.private?'正在更新公开站点。':''));
   });
 }
 async function connect(){
@@ -183,7 +282,40 @@ function artSaved(shelf:Shelf,message:string){
   refreshGallery();
   notice(message+(!localhost&&!shelf.private?' 正在更新公开站点。':''));
 }
+async function savePhotos(next:Photo[],label:string,remove?:Photo,changes:Change[]=[]){
+  const confirmed=remove?await ask('删除摄影作品？','《'+remove.title+'》会从'+(localhost?'本机副本':'公开摄影页和仓库当前版本')+'移除。','确认删除'):await confirmSave(label);
+  if(!confirmed)return;
+  await pending('正在更新摄影作品…',async()=>{
+    if(remove){
+      if(!/^media\/photo-[a-f0-9-]{36}\.webp$/.test(remove.id))throw Error('无效的作品路径。');
+      await checkUsage(published,remove.id);
+      changes.push({path:'public/'+remove.id,remove:true});
+    }
+    const data={...profile,photos:next};
+    changes.push({path:settings,value:JSON.stringify(data,null,2)+'\n'});
+    published.state=await source.save(changes,'Update photography collection');
+    profile=data;
+    rememberArt(published,changes);
+    artSaved(published,'摄影作品已更新。');
+  });
+}
+async function addPhotos(files:File[]){
+  const added:Photo[]=[];
+  const changes:Change[]=[];
+  let size=0;
+  for(const file of files){
+    const id='media/photo-'+crypto.randomUUID()+'.webp';
+    const info=await caption({id,title:file.name.replace(/\.[^.]+$/,'').slice(0,64),album:added.at(-1)?.album||'随拍',alt:''},[...added,...(profile.photos??[])]);
+    if(!info)return;
+    const data=await compress(file);
+    size+=data.length;
+    if(size>45000000)throw Error('本次图片总量过大，请分批添加。');
+    changes.push(asChange({id,data}));added.push(info);
+  }
+  await savePhotos([...added,...(profile.photos??[])],added.length+' 张摄影作品',undefined,changes);
+}
 function refreshGallery(){
+  if(input('art-scope').value==='photo')return gallery(published,profile.photos??[],savePhotos);
   const {role,shelf}=artScope();
   drawGallery(role,shelf,async tile=>{
     if(!tile.shelf){
@@ -230,6 +362,11 @@ function bindGallery(){
     const files=Array.from(picker.files??[]);
     picker.value='';
     if(!files.length)return;
+    if(input('art-scope').value==='photo'){
+      el('desk').inert=true;
+      try{await addPhotos(files)}catch(e){failure(e)}finally{el('desk').inert=false}
+      return;
+    }
     const {role,shelf}=artScope();
     const label=files.length+' 张'+(role==='background'?'背景图':'文章代表图');
     if(!(shelf.private?await ask('添加私密代表图？',label+'将存入私有仓库。','确认保存'):await confirmSave(label)))return;
@@ -281,6 +418,9 @@ function start(){
   };
   bindGallery();
   button('remove-entry').onclick=deleteArticle;
+  button('history').onclick=()=>{if(editing)void versions(editing)};
+  for(const b of document.querySelectorAll<HTMLButtonElement>('[data-shelf]'))b.onclick=()=>{notice();void showShelf(b.dataset.shelf!)};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)void localDrafts.flush()});
   el('entries').addEventListener('click',event=>{
     const row=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-key]');
     if(row)void pending('正在读取文章…',()=>openEntry(row.dataset.key!,row.dataset.private==='true'?vault:published));
@@ -313,7 +453,7 @@ function start(){
   bindInlineImages();
   input('kind').onchange=switchKind;
   form('editor').oninput=()=>{
-    changed();clearTimeout(editorTimer);
+    changed();localDrafts.schedule();clearTimeout(editorTimer);
     editorTimer=window.setTimeout(renderPreview,180);
   };
   button('download').onclick=download;
@@ -334,7 +474,9 @@ function start(){
         await confirmSave(label+(moving?'及其私有附件将对所有人公开，随后移除私有副本。文章':''));
       if(!confirmed)return;
       await pending('正在保存文章…',async()=>{
+        await localDrafts.flush();
         const warning=await storeDocument(target,editing,title,raw,[...images,...(feature?[feature]:[]),...(attachment?[attachment]:[])]);
+        await localDrafts.finish();
         editing=null;
         input('filter').value='';input('category-filter').value='';input('visibility-filter').value='';
         show('library');
@@ -344,8 +486,8 @@ function start(){
       });
     }catch(error){failure(error)}
   };
-  window.addEventListener('beforeunload',e=>{if(dirty||busy)e.preventDefault()});
-  window.addEventListener('pagehide',()=>{source?.close();vault?.source.close()});
+  window.addEventListener('beforeunload',e=>{void localDrafts.flush();if(dirty||busy)e.preventDefault()});
+  window.addEventListener('pagehide',()=>{void localDrafts.flush();source?.close();vault?.source.close()});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 }
 start();

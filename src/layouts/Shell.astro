@@ -57,8 +57,12 @@ const fullTitle = title ? title + ' · ' + site.name : site.name;
       <form method="dialog">
         <Icon name="search" size={25}/>
         <input type="search" placeholder="搜索博客、学习笔记、论文与小说…" aria-label="搜索内容" autofocus />
-        <button aria-label="关闭搜索"><Icon name="close"/></button>
+        <button type="button" aria-label="关闭搜索"><Icon name="close"/></button>
       </form>
+      <div class="search-filters" role="group" aria-label="按栏目查找">
+        {Object.entries({'':'全部',blog:'博客',research:'科研',literature:'文学'}).map(([key,value])=>
+          <button type="button" data-group={key} aria-pressed={key===''}>{value}</button>)}
+      </div>
       <div id="results" aria-live="polite"></div>
     </dialog>
     <script>

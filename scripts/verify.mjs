@@ -86,6 +86,8 @@ try {
             && parseFloat(getComputedStyle(name).fontSize)<=52;
         });
         assert(valid,'Home avatar, title and intro at '+width);
+        assert(await page.locator('.columns .copy p').evaluateAll(nodes=>nodes.every(p=>
+          p.offsetHeight<=Math.ceil(3*parseFloat(getComputedStyle(p).lineHeight))+1)),'Recent summaries at '+width);
       }
     }
   }
@@ -111,6 +113,36 @@ try {
   await page.click('details summary');
   await page.click('details a');
   assert(page.url().includes('#'));
+  await page.waitForSelector('#read-index');
+  await page.click('#read-index');
+  await page.locator('#read-outline a').filter({hasText:'5.3.1 Continuity Equation'}).click();
+  await page.waitForSelector('#read-outline:not([open])',{state:'attached'});
+  await page.waitForFunction(()=>document.querySelector('aside [aria-current]')?.textContent.includes('5.3.1'));
+  const savedY=await page.evaluate(()=>scrollY);
+  assert(savedY>1200);
+  await page.waitForTimeout(480);
+  await go('');
+  assert.match(await page.innerText('#continue-link'),/Water Wave/);
+  await page.click('#continue-link');
+  await page.waitForFunction(y=>Math.abs(scrollY-y)<150,savedY);
+  await page.setViewportSize({width:1440,height:900});
+  await page.waitForSelector('aside nav [aria-current]');
+  await page.keyboard.press('/');
+  await page.fill('#search input','Water 不可压缩流体');
+  await page.waitForSelector('#results a mark');
+  assert((await page.locator('#results a').first().getAttribute('href')).endsWith('water-wave-mechanics/'));
+  assert((await page.locator('#results a span').first().textContent()).includes('不可压缩流体'));
+  assert(!(await page.locator('#results a span').first().textContent()).includes('\\frac'));
+  await page.click('#search button[data-group="research"]');
+  assert.equal(await page.locator('#results a[href$="water-wave-mechanics/"]').count(),0);
+  await page.click('#search button[data-group="blog"]');
+  await page.focus('#search input');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForSelector('#results a[data-active]');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#resume-article');
+  await page.setViewportSize({width:320,height:844});
+  console.log('Deep TOC, current section, resume link, search filters, highlighting and keyboard OK');
   await go('research/');
   assert.equal(await page.locator('#papers h2').textContent(),'论文');
   const papers=await page.locator('#papers a[href$="#pdf"]').evaluateAll(links=>links.map(a=>a.href));
