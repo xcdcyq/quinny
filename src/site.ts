@@ -1,6 +1,6 @@
 import profile from './profile.json';
 
-export type Profile = Omit<typeof profile, 'nickname'> & { nickname?: string };
+export type Profile = Omit<typeof profile, 'nickname'> & { nickname?: string; omitted?: {background?:string[];feature?:string[]} };
 export const site: Profile = profile;
 export const nickname = site.nickname?.trim() || site.name;
 

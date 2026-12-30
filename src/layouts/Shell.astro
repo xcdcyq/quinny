@@ -26,12 +26,7 @@ const fullTitle = title ? title + ' · ' + site.name : site.name;
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="icon" type="image/svg+xml" href={url('wave.svg')} />
-    <script is:inline>
-      try {
-        const preferred = localStorage.getItem('quinny.theme');
-        document.documentElement.dataset.theme = preferred || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      } catch {}
-    </script>
+    <script is:inline src={url('theme-init.js')}></script>
   </head>
   <body id="top">
     <a class="skip" href="#main">跳至正文</a>

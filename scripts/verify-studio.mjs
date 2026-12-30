@@ -5,11 +5,12 @@ import {extname} from 'node:path';
 
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'});
 const base='https://xcdcyq.github.io/quinny/';
+const mockEntry=category=>'---\ntitle: 模拟文章\ncategory: '+category+'\ndate: 2026-01-10\ndescription: 测试摘要\n---\n\n测试正文\n';
 const contents={
   'src/content/blog/water-wave-mechanics.md':await readFile('src/content/blog/water-wave-mechanics.md','utf8'),
   'src/profile.json':await readFile('src/profile.json','utf8'),
-  'src/content/blog/tide-line.md':await readFile('src/content/blog/tide-line.md','utf8'),
-  'src/content/blog/arrival.md':await readFile('src/content/blog/arrival.md','utf8'),
+  'src/content/blog/tide-line.md':mockEntry('随笔'),
+  'src/content/blog/arrival.md':mockEntry('学习笔记'),
 };
 const types={'.js':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html;charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml','.webp':'image/webp'};
 const results=[];
@@ -77,7 +78,7 @@ async function mockApi(url,req,route){
 }
 try {
   const page=await browser.newPage({viewport:{width:1440,height:940},serviceWorkers:'block'});
-  page.setDefaultTimeout(9000);
+  page.setDefaultTimeout(18000);
   page.on('pageerror',err=>errors.push(err.message));
   await page.route('**/*',async route=>{
     const req=route.request();
@@ -111,6 +112,11 @@ try {
   };
   await page.goto(base+'admin/');
   await screen('login');
+  await page.click('[data-theme-toggle]');
+  await page.reload();
+  assert.equal(await page.getAttribute('html','data-theme'),'dark');
+  assert.equal(await page.locator('#credential').evaluate(e=>getComputedStyle(e).colorScheme),'dark');
+  await screen('night login');
   await login();
   await page.waitForSelector('#status[data-error="true"]');
   assert(await page.locator('#desk').isHidden());
@@ -118,7 +124,14 @@ try {
   owner=true;
   await login();
   await page.waitForSelector('#desk');
-  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  assert.deepEqual(await page.evaluate(()=>[...Object.keys(localStorage),...Object.keys(sessionStorage)]),['quinny.theme']);
+  assert.equal(await page.getAttribute('#mini','data-theme'),'dark');
+  await page.click('#shade');
+  assert.equal(await page.getAttribute('#mini','data-theme'),'light');
+  assert.equal(await page.getAttribute('html','data-theme'),'dark');
+  assert(await page.locator('#mini .summer').isVisible());
+  assert(await page.locator('#mini .evening').isHidden());
+  await page.click('#shade');
   await screen('appearance');
   await page.click('[data-cover="coast"]');
   await page.waitForSelector('#mini [data-sea][data-drawn]');
@@ -151,13 +164,16 @@ try {
   };
   await save('profile');
   assert.equal(committed,1);
-  assert.deepEqual(writes[0].map(x=>x.path).sort(),['public/media/avatar.webp','public/media/cover.webp','src/profile.json']);
+  const background=writes[0].find(x=>x.path.startsWith('public/media/background-')).path;
+  assert.equal(JSON.parse(encoded[2].content).custom,background.slice(7));
+  assert.deepEqual(writes[0].map(x=>x.path).sort(),['public/media/avatar.webp',background,'src/profile.json']);
   assert.equal(JSON.parse(encoded[2].content).name,'仅供模拟');
   assert.equal(JSON.parse(encoded[2].content).nickname,'小舟');
   await page.click('#writing');
   await screen('library');
-  await page.selectOption('#category-filter','study');
-  assert.equal(await page.locator('#entries button').count(),1);
+  await page.selectOption('#category-filter','reading');
+  assert.equal(await page.locator('[data-key="blog/water-wave-mechanics"]').count(),1);
+  await page.selectOption('#category-filter','');
   await page.click('[data-key="blog/arrival"]');
   await page.waitForSelector('#editor');
   assert.equal(await page.inputValue('#kind'),'study');
@@ -177,12 +193,18 @@ try {
   await page.click('button[data-format="strong"]');
   assert((await page.inputValue('#body')).includes('**重点**'));
   await page.check('#pinned');
+  await page.setInputFiles('#picture-file','src/assets/lake.png');
+  await page.waitForSelector('#feature-preview img');
+  await page.fill('#picture-alt','图注测试');
   await page.setInputFiles('#inline-images',['src/assets/shore.png','src/assets/lake.png']);
   await page.waitForFunction(()=>document.querySelectorAll('#rendered img').length===2);
   await save('editor');
-  assert.equal(writes[1].length,3);
+  assert.equal(writes[1].length,4);
+  const featured=writes[1].at(-1).path;
+  assert(featured.startsWith('public/media/feature-'));
+  assert(encoded[3].content.includes('image: '+featured.slice(7))&&encoded[3].content.includes('图注测试'));
   assert(encoded[3].content.includes('pinned: true'));
-  for(const image of writes[1].slice(1)){
+  for(const image of writes[1].slice(1,3)){
     assert(image.path.startsWith('public/media/inline-'));
     assert(encoded[3].content.includes(image.path.slice(6)));
   }
@@ -223,6 +245,9 @@ try {
   await page.waitForSelector('#rendered .fbox');
   await page.fill('#slug','private-smoke');
   await page.selectOption('#visibility','private');
+  assert.equal(await page.locator('[data-picture^="media/feature-"]').count(),0);
+  await page.setInputFiles('#picture-file','src/assets/shore.png');
+  await page.waitForSelector('#feature-preview img');
   await page.setInputFiles('#inline-images','src/assets/lake.png');
   await page.waitForSelector('#rendered img');
   const confirmEditor=async()=>{
@@ -239,7 +264,10 @@ try {
   const row=page.locator('[data-key="blog/private-smoke"]');
   await row.waitFor();
   assert.equal(await row.getAttribute('data-private'),'true');
-  assert.equal(vault.writes[0].length,2);
+  assert.equal(vault.writes[0].length,3);
+  const privateCover=vault.writes[0].at(-1).path;
+  assert(privateCover.startsWith('public/media/feature-'));
+  assert(!JSON.stringify(writes).includes(privateCover));
   assert.equal(committed,4);
   assert(!JSON.stringify(encoded).includes('模拟私密文稿'));
   await page.selectOption('#visibility-filter','private');
@@ -253,7 +281,7 @@ try {
   await page.selectOption('#visibility','public');
   await confirmEditor();
   await page.waitForSelector('[data-key="blog/private-smoke"][data-private="false"]');
-  assert.equal(writes.at(-1).length,2);
+  assert.equal(writes.at(-1).length,3);
   assert.equal(vault.writes.at(-1)[0].sha,null);
   await row.click();
   await page.selectOption('#visibility','private');
@@ -272,6 +300,46 @@ try {
   await page.waitForSelector('#library');
   assert.equal(await page.locator('[data-key="blog/arrival"]').count(),0);
   assert.deepEqual(writes.at(-1),[{path:'src/content/blog/arrival.md',mode:'100644',type:'blob',sha:null}]);
+  await page.click('#art-tab');
+  await screen('gallery');
+  const remove=async (id,blockedBy)=>{
+    await page.click('[data-remove-art="'+id+'"]');
+    await page.click('#accept');
+    if(blockedBy){
+      await page.waitForFunction(label=>document.querySelector('#status[data-error=true]:not([hidden])')?.textContent.includes(label),blockedBy);
+    }else{
+      await page.locator('[data-remove-art="'+id+'"]').waitFor({state:'detached'});
+    }
+  };
+  await remove(background.slice(7),'首页正在使用');
+  await page.selectOption('#art-scope','feature');
+  await remove(featured.slice(7),'仍在使用');
+  await remove('shore');
+  await page.waitForSelector('#restore-art');
+  assert.equal(await page.locator('[data-remove-art="shore"]').count(),0);
+  await page.click('#restore-art');
+  await page.click('#accept');
+  await page.waitForSelector('[data-remove-art="shore"]');
+  await page.selectOption('#art-scope','background');
+  await page.setInputFiles('#art-file',['src/assets/shore.png','src/assets/lake.png']);
+  await page.click('#accept');
+  await page.waitForFunction(()=>document.querySelectorAll('[data-remove-art^="media/background-"]').length===3);
+  const disposable=writes.at(-1)[0].path;
+  await remove(disposable.slice(7));
+  assert.deepEqual(writes.at(-1),[{path:disposable,mode:'100644',type:'blob',sha:null}]);
+  await page.click('#writing');
+  await page.click('[data-key="blog/tide-line"]');
+  await page.waitForSelector('#feature-preview img');
+  await page.click('#clear-picture');
+  assert(await page.locator('#feature-preview').isHidden());
+  await save('editor');
+  assert(!encoded.at(-1).content.includes('image: '));
+  await page.click('#art-tab');
+  await page.selectOption('#art-scope','feature');
+  await remove(featured.slice(7));
+  assert.equal(writes.at(-1)[0].sha,null);
+  await page.click('#writing');
+  const beforeConflict=committed;
   await page.click('#create');
   await page.fill('#title','新建');
   await page.fill('#description','仅供测试');
@@ -283,12 +351,12 @@ try {
   revision='concurrent-change';
   await save('editor');
   assert((await page.locator('#status').textContent()).includes('别处更新'));
-  assert.equal(committed,7);
+  assert.equal(committed,beforeConflict);
   assert(!JSON.stringify(encoded).includes(marker));
   await page.click('#logout');
   await page.click('#accept');
   await page.waitForSelector('#gate');
   assert(await page.locator('#desk').isHidden());
   assert.deepEqual(errors,[]);
-  console.log(results.join(', ')+': four widths, private transfers, deletion and cancellation, boxed math, owner check, atomic media, Markdown edit, duplicate prevention, conflict and logout passed with mocked GitHub.');
+  console.log(results.join(', ')+': four widths, dark theme, gallery uploads and guarded removal, private transfers, deletion and cancellation, boxed math, owner check, atomic media, Markdown edit, duplicate prevention, conflict and logout passed with mocked GitHub.');
 }finally{if(errors.length) console.error(errors);await browser.close()}

@@ -1,6 +1,6 @@
 ---
 import { render } from 'astro:content';
-import { Image } from 'astro:assets';
+import ArticleImage from '../../components/ArticleImage.astro';
 import '@fontsource/jetbrains-mono/400.css';
 import 'katex/dist/katex.min.css';
 import '../../styles/prose.css';
@@ -8,7 +8,6 @@ import Shell from '../../layouts/Shell.astro';
 import Icon from '../../components/Icon.astro';
 import { url } from '../../site';
 import {date, href, notes, type Note} from '../../lib/content';
-import { pictures } from '../../lib/pictures';
 import PdfReader from '../../components/PdfReader.astro';
 
 export async function getStaticPaths() {
@@ -26,7 +25,6 @@ const { item, newer, older } = Astro.props;
 const { title, category, description, tags, sample, image } = item.data;
 const { Content, headings } = await render(item);
 const toc = headings.filter(heading => heading.depth===2);
-const photo = image ? pictures[image] : undefined;
 const section = item.collection;
 const paper = item.collection === 'research' && category !== '文献学习日志' ? item.data : null;
 const label = ['文献学习日志','读书笔记'].includes(category)?category:section === 'research' ? '科研' : '博客';
@@ -53,10 +51,7 @@ const label = ['文献学习日志','读书笔记'].includes(category)?category:
         </section>}
       </header>
       {toc.length>1 && <details><summary>文章目录</summary>{toc.map(h => <a href={'#'+h.slug}>{h.text}</a>)}</details>}
-      {photo && <figure>
-        <Image src={photo.src} alt={photo.alt} widths={[600,1000,1500]} sizes="(max-width: 780px) 88vw, 700px" loading="eager"/>
-        <figcaption>{photo.alt}{sample && ' · AI 生成示例'}</figcaption>
-      </figure>}
+      <ArticleImage image={image} description={item.data.imageAlt} sample={sample}/>
       <div class="prose"><Content/></div>
       {paper?.pdf && <PdfReader src={paper.pdf.startsWith('https://')?paper.pdf:url(paper.pdf)}/>}
       {section==='blog' && <div class="tags">
@@ -99,7 +94,6 @@ const label = ['文献学习日志','读书笔记'].includes(category)?category:
   summary { cursor:pointer }
   .tags { margin:48px 0 25px; display:flex; gap:18px; flex-wrap:wrap; color:var(--green); font:14px/2 var(--sans) }
   .tags a:hover { text-decoration:underline }
-  figcaption { text-align:center; margin:8px 0 28px; color:var(--muted); font-size:13px }
   @media(max-width:970px) {
     .sheet { display:block; max-width:700px; padding-top:36px }
     aside { display:none }

@@ -1,4 +1,5 @@
 import { url, type Profile } from '../site';
+import { asChange, newUpload, preview, showSelection, shelfFor, type Upload } from './artwork';
 import { mediaPath, settings, type Change } from './repository';
 import { parse, stringify } from 'yaml';
 import { Marked } from 'marked';
@@ -40,9 +41,20 @@ const savedMedia=new Map<string,string>();
 function mediaUrl(path:string){return savedMedia.get(path)??url(path)}
 export function rememberUploads(data:Profile){
   if(media.avatar && data.avatar) savedMedia.set(data.avatar, media.avatar);
-  if(media.cover && data.background==='custom') savedMedia.set(data.custom,media.cover);
+
 }
 let background:string, tone:string;
+let nextBackground:Upload|undefined;
+let nextFeature:Upload|undefined;
+let backgroundTiles:ReturnType<typeof showSelection>=[];
+let featureTiles:ReturnType<typeof showSelection>=[];
+function selectBackground(id:string){
+  background=id;
+  input('position').dispatchEvent(new Event('input',{bubbles:true}));
+}
+function renderBackgrounds(){
+  backgroundTiles=showSelection('background',background,false,nextBackground,selectBackground);
+}
 let showPortrait=false;
 let initial:Profile;
 export function fillProfile(data:Profile){
@@ -55,7 +67,9 @@ export function fillProfile(data:Profile){
   input('position').value=String(data.position);
   media={};
   showPortrait=!!data.avatar;
-  background=data.background;
+  nextBackground=undefined;
+  background=data.background==='custom'?data.custom.split('?')[0]:data.background;
+  renderBackgrounds();
   tone=data.tone;
   refresh();
 }
@@ -74,16 +88,16 @@ function refresh(){
   el('mini').dataset.tone=tone;
   syncButtons('cover',background);
   syncButtons('tone',tone);
-  const source=[...document.querySelectorAll<HTMLButtonElement>('button[data-cover]')].find(b=>b.dataset.cover===background);
+  const source=backgroundTiles.find(t=>t.id===background);
   const cover=img('mini-image');
   el('mini').querySelector<HTMLElement>('[data-sea]')!.hidden=background!=='coast';
   el('coast-hint').hidden=background!=='coast';
   cover.hidden=background==='plain'||background==='coast';
-  if(!cover.hidden) cover.src=background==='custom'?(media.cover||mediaUrl(initial.custom)):source?.dataset.preview||'';
+  if(!cover.hidden&&source&&cover.dataset.art!==source.id)void preview(source,cover);
   cover.style.objectPosition='50% '+input('position').value+'%';
   el('position-label').hidden=background==='coast'||background==='plain';
 }
-async function compress(file:File,portrait:boolean){
+export async function compress(file:File,portrait=false){
   if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024) throw Error('请选择不超过 12 MB 的 JPG、PNG 或 WebP 图片。');
   const source=await createImageBitmap(file).catch(()=>{throw Error('图片读取失败，请换一个文件。')});
   try {
@@ -104,36 +118,84 @@ async function compress(file:File,portrait:boolean){
 export function bindAppearance(change:()=>void,error:(e:unknown)=>void){
   const update=()=>{refresh();change()};
   form('profile').oninput=event=>{if((event.target as HTMLInputElement).type!=='file')update()};
-  for (const name of ['avatar','cover']) {
+  for (const name of ['avatar','cover','picture']) {
     const picker=input(name+'-file');
     button('pick-'+name).onclick=()=>picker.click();
     picker.onchange=async()=>{
       const file=picker.files?.[0];picker.value='';
       if(!file)return;
-      form('profile').inert=true;
+      const owner=form(name==='picture'?'editor':'profile');
+      const desk=el('desk');
+      desk.inert=true;
       try {
-        media[name]=await compress(file,name==='avatar');
-        if(name==='avatar') showPortrait=true; else background='custom';
+        const data=await compress(file,name==='avatar');
+        if(name==='picture'){
+          nextFeature=newUpload('feature',data);
+          input('picture-alt').value='';
+          input('picture').value=nextFeature.id;
+          renderPictures();
+          change();
+          return;
+        }
+        if(name==='avatar'){
+          media.avatar=data;showPortrait=true;
+        }else{
+          nextBackground=newUpload('background',data);
+          background=nextBackground.id;
+          renderBackgrounds();
+        }
         update();
-      } catch(e){error(e)}
-      finally {form('profile').inert=false}
+      }catch(e){error(e)}
+      finally{desk.inert=false;owner.querySelector<HTMLButtonElement>('#pick-'+name)?.focus({preventScroll:true})}
     };
   }
+  button('clear-picture').onclick=()=>selectPicture('');
   button('reset-avatar').onclick=()=>{delete media.avatar;showPortrait=false;update()};
-  button('reset-cover').onclick=()=>{delete media.cover;background='coast';update()};
-  for(const b of document.querySelectorAll<HTMLButtonElement>('button[data-cover]')) b.onclick=()=>{
-    const id=b.dataset.cover!;
-    if(id==='custom'&&!media.cover&&!initial.custom)input('cover-file').click();
-    else {background=id;update()}
-  };
+  button('reset-cover').onclick=()=>{background='coast';update()};
   for(const b of document.querySelectorAll<HTMLButtonElement>('button[data-tone]')) b.onclick=()=>{
     tone=b.dataset.tone!;update();
   };
-  button('shade').onclick=()=>{
-    const dark=el('mini').dataset.theme!=='dark';
-    el('mini').dataset.theme=dark?'dark':'light';
-    text('shade',dark?'切换浅色':'切换深色');
-  };
+  button('shade').onclick=()=>previewTheme(el('mini').dataset.theme!=='dark');
+}
+export function previewTheme(dark:boolean){
+  el('mini').dataset.theme=dark?'dark':'light';
+  text('shade',dark?'预览浅色':'预览深色');
+}
+function selectPicture(id:string){
+  if(input('picture').value!==id)input('picture-alt').value='';
+  input('picture').value=id;
+  updateFeature();
+  input('picture').dispatchEvent(new Event('input',{bubbles:true}));
+}
+function updateFeature(){
+  const current=input('picture').value;
+  const tile=featureTiles.find(t=>t.id===current);
+  const visible=!!current&&!!tile&&value('kind')!=='literature';
+  syncButtons('picture',current);
+  el('picture-caption').hidden=!visible;
+  button('clear-picture').hidden=!visible;
+  el('feature-preview').hidden=!visible;
+  const image=img('feature-image');
+  if(visible&&tile){
+    if(image.dataset.art!==tile.id)void preview(tile,image);
+    const alt=value('picture-alt');
+    image.alt=alt||'文章代表图';
+    text('feature-description',alt);
+  }else{image.removeAttribute('src');delete image.dataset.art}
+}
+export function renderPictures(){
+  const field=input('picture');
+  const privateMode=value('visibility')==='private';
+  if(field.value.startsWith('media/') && field.value!==metadata.image && field.value!==nextFeature?.id
+    && !shelfFor(privateMode).state.files['public/'+field.value]){
+    field.value='';
+    input('picture-alt').value='';
+  }
+  featureTiles=showSelection('feature',field.value,privateMode,nextFeature,selectPicture);
+  updateFeature();
+}
+export function featureUpload(){
+  return nextFeature&&value('kind')!=='literature'&&value('picture')===nextFeature.id?asChange(nextFeature):undefined;
 }
 export function profileChanges(){
   const data={...initial};
@@ -150,15 +212,16 @@ export function profileChanges(){
   data.showSamples=input('showSamples').checked;
   data.tone=tone;
   data.position=Number(input('position').value);
-  data.background=background;
+  data.background=background.startsWith('media/')?'custom':background;
+  data.custom=data.background==='custom'?background:'';
   const changes:Change[]=[];
   if(!showPortrait)data.avatar='';
-  for(const [key,file] of Object.entries(media)){
-    if(key==='cover'&&background!=='custom')continue;
-    const path=mediaPath(key);
-    changes.push({path,value:file.split(',')[1],binary:true});
-    data[key==='avatar'?'avatar':'custom']=path.slice('public/'.length)+'?v='+Date.now();
+  if(media.avatar){
+    const path=mediaPath('avatar');
+    changes.push({path,value:media.avatar.split(',')[1],binary:true});
+    data.avatar=path.slice('public/'.length)+'?v='+Date.now();
   }
+  if(nextBackground&&background===nextBackground.id)changes.push(asChange(nextBackground));
   changes.push({path:settings,value:JSON.stringify(data,null,2)+'\n'});
   return {changes,data};
 }
@@ -226,6 +289,7 @@ export function fillEditor(key:string,raw:string,kind='blog',images=new Map<stri
   const match=raw.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/);
   if(key&&!match)throw Error('无法识别文章头部，保留原文件。');
   metadata=match ? parse(match[1],{maxAliasCount:10}) : {};
+  nextFeature=undefined;
   pendingImages.clear();
   text('image-hint','可多选、粘贴或拖入图片，方括号里可改图片说明。图片随正文保存。');
   if(key)kind=editorKind(key.split('/')[0],metadata.category);
@@ -236,7 +300,7 @@ export function fillEditor(key:string,raw:string,kind='blog',images=new Map<stri
     title:metadata.title, day:metadata.date??today, description:metadata.description,
     category:metadata.category??'随笔', tags:(metadata.tags as string[]||[]).join('，'),
     book:metadata.book, chapter:metadata.chapter??1, kind,
-    featured:metadata.featured, picture:metadata.image, slug:key.split('/').slice(1).join('/'),
+    featured:metadata.featured, picture:metadata.image,'picture-alt':metadata.imageAlt, slug:key.split('/').slice(1).join('/'),
     body:match?match[2].replace(/^\r?\n/,''):'',
   };
   for(const [field,v] of Object.entries(values))input(field).value=String(v??'');
@@ -245,6 +309,7 @@ export function fillEditor(key:string,raw:string,kind='blog',images=new Map<stri
   el('sample-line').hidden=!metadata.sample;
   input('slug').disabled=!!key;
   input('kind').disabled=!!key;
+  renderPictures();
   switchKind();
   renderPreview();
 }
@@ -257,6 +322,7 @@ export function switchKind(){
   const book=value('kind')==='literature';
   el('metadata').hidden=book;
   el('book-info').hidden=!book;
+  updateFeature();
   for(const field of ['category','tags','featured','picture'])input(field).disabled=book;
   for(const field of ['book','chapter'])input(field).disabled=!book;
   input('book').required=input('chapter').required=book;
@@ -326,6 +392,7 @@ export function serialize(validate=true,attachment?:Change) {
     header.tags=split(value('tags'),/[,，、]/);
     if(value('featured'))header.featured=Number(value('featured'));else delete header.featured;
     if(value('picture'))header.image=value('picture');else delete header.image;
+    if(header.image&&value('picture-alt'))header.imageAlt=value('picture-alt');else delete header.imageAlt;
   }
   const raw='---\n'+stringify(header,{lineWidth:0})+'---\n\n'+input('body').value.trimEnd()+'\n';
   if(validate&&new Blob([raw]).size>1200000)throw Error('文稿过长，请拆成多个章节。');
@@ -333,6 +400,7 @@ export function serialize(validate=true,attachment?:Change) {
 }
 
 export function renderPreview(){
+  updateFeature();
   text('article-title',value('title')||'未命名文章');
   text('paper-preview',value('kind')==='research'?[value('authors'),value('venue'),'摘要\n'+value('description'),value('original'),input('pdf-file').files?.[0]?.name||value('pdf-url')].filter(Boolean).join('\n\n'):'');
   text('article-meta',[value('day'),value('kind')==='literature'?value('book'):value('category')].filter(Boolean).join('　·　'));

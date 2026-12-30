@@ -14,7 +14,8 @@ const origin='http://127.0.0.1:'+port;
 const content='src/content/';
 const profile='src/profile.json';
 const isEntry=path=>/^src\/content\/(blog|research|literature)\/(?!.*(?:_drafts|private|drafts)\/)[\p{L}\d_-]+(?:\/[\p{L}\d_-]+)*\.md$/u.test(path);
-const isPhoto=path=>/^public\/media\/(avatar|cover|inline-[a-f0-9-]{36})\.webp$/.test(path);
+const isArt=path=>/^public\/media\/(?:cover|(?:background|feature)-[a-f0-9-]{36})\.webp$/.test(path);
+const isPhoto=path=>isArt(path)||/^public\/media\/(avatar|cover|inline-[a-f0-9-]{36})\.webp$/.test(path);
 const isPdf=path=>/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(path);
 let revision=randomUUID();
 let busy=false;
@@ -55,6 +56,10 @@ async function catalog(){
     const path=content+name.split(sep).join('/');
     if(isEntry(path)) files[path]=revision;
   }
+  for(const file of await readdir(join(sandbox,'public/media')).catch(()=>[])){
+    const path='public/media/'+file;
+    if(isArt(path))files[path]=revision;
+  }
   return {files,revision};
 }
 async function save(changes){
@@ -63,7 +68,7 @@ async function save(changes){
   try{
     for(const {path,value,binary,remove} of changes) {
       if(remove){
-        if(typeof path!=='string'||!isEntry(path)||binary||changes.length!==1)throw Error('Invalid deletion');
+        if(typeof path!=='string'||(!isEntry(path)&&!isArt(path))||binary||changes.length!==1)throw Error('Invalid deletion');
         const dest=resolve(sandbox,path);
         if(!dest.startsWith(sandbox+sep))throw Error('Invalid target');
         previous.set(dest,await readFile(dest));

@@ -1,4 +1,5 @@
 import { parse } from 'yaml';
+import { rememberArt } from './artwork';
 import { isEntry, notePath, type Change, type Repository, type Snapshot } from './repository';
 import type { Title } from './forms';
 
@@ -30,7 +31,7 @@ export async function loadPrivate(source:Repository):Promise<Shelf>{
 }
 
 function media(raw:string){
-  return [...new Set(Array.from(raw.matchAll(/\bmedia\/(?:inline-[a-f0-9-]{36}\.webp|paper-[a-f0-9-]{36}\.pdf)\b/g),match=>'public/'+match[0]))];
+  return [...new Set(Array.from(raw.matchAll(/\bmedia\/(?:(?:inline|feature)-[a-f0-9-]{36}\.webp|paper-[a-f0-9-]{36}\.pdf)\b/g),match=>'public/'+match[0]))];
 }
 export async function previews(shelf:Shelf, raw:string){
   const images=new Map<string,string>();
@@ -69,6 +70,7 @@ export async function storeDocument(target:Shelf, original:Document|null, title:
     }
   }
   target.state=await target.source.save(changes,(original?'Update ':'Create ')+title.key);
+  rememberArt(target,changes);
   target.titles=target.titles.filter(t=>t.key!==title.key);
   target.titles.push(title);
   // GitHub cannot commit across repositories atomically. Always create the destination first.

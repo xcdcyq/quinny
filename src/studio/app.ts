@@ -1,7 +1,9 @@
 import { url, type Profile } from '../site';
-import { paperAttachment } from './forms';
+import { bindTheme } from '../lib/theme';
+import { asChange, checkUsage, configure, drawGallery, newUpload, rememberArt, shelfFor, type Role } from './artwork';
+import { paperAttachment, compress, featureUpload, previewTheme, renderPictures } from './forms';
 import { documents, loadPrivate, previews, removeDocument, storeDocument, type Shelf, type Document } from './library';
-import { github, localCopy, loadProfile, notePath, localhost, official, repo, isEntry, type Repository } from './repository';
+import { github, localCopy, loadProfile, notePath, localhost, official, repo, settings, isEntry, type Repository } from './repository';
 import { editorKind, bindInlineImages, inlineChanges, el, input, button, form, text, bindAppearance, fillProfile, profileChanges, rememberUploads, fillEditor, switchKind, renderPreview, serialize, download, type Title } from './forms';
 
 
@@ -61,12 +63,15 @@ const confirmSave=(label:string)=>ask(
   localhost?'保存到本地':'确认发布'
 );
 function changed(){dirty=true;notice()}
-function show(view:'profile'|'library'|'editor'){
+function show(view:'profile'|'library'|'editor'|'art'){
   dirty=false;
   notice();
-  for(const id of ['profile','library','editor'])el(id).hidden=view!==id;
+  for(const id of ['profile','library','editor','art'])el(id).hidden=view!==id;
   button('appearance').setAttribute('aria-pressed',String(view==='profile'));
-  button('writing').setAttribute('aria-pressed',String(view!=='profile'));
+  button('writing').setAttribute('aria-pressed',String(view==='library'||view==='editor'));
+  button('art-tab').setAttribute('aria-pressed',String(view==='art'));
+  configure(published,vault,profile);
+  if(view==='art')refreshGallery();
   if(view==='profile')fillProfile(profile);
   if(view==='library')list();
   window.scrollTo(0,0);
@@ -162,13 +167,89 @@ async function connect(){
   el('desk').hidden=false;
   el('logout').hidden=false;
   show('profile');
+  el<HTMLOptionElement>('private-art').disabled=!vault;
   const requested=new URLSearchParams(location.search).get('edit');
   if(requested){
     history.replaceState(null,'',location.pathname);
     await openEntry(requested);
   }
 }
+function artScope(){
+  const scope=input('art-scope').value;
+  return {role:(scope==='background'?'background':'feature') as Role,shelf:shelfFor(scope==='private')};
+}
+function artSaved(shelf:Shelf,message:string){
+  configure(published,vault,profile);
+  refreshGallery();
+  notice(message+(!localhost&&!shelf.private?' 正在更新公开站点。':''));
+}
+function refreshGallery(){
+  const {role,shelf}=artScope();
+  drawGallery(role,shelf,async tile=>{
+    if(!tile.shelf){
+      if(await ask('移除内置图片？','「'+tile.name+'」将从此类图片选项中移除。已使用它的文章、首页和摄影页都不变。','确认移除')){
+        await setOmitted(role,[...(profile.omitted?.[role]??[]),tile.id]);
+      }
+      return;
+    }
+    if(!await ask('删除图片？','将从'+(localhost?'本地副本':shelf.private?'私有仓库':'公开仓库')+'删除「'+tile.name+'」。仍在使用的图片不会删除。','确认删除'))return;
+    await pending('正在检查图片引用…',async()=>{
+      await checkUsage(shelf,tile.id);
+      const removal={path:'public/'+tile.id,remove:true as const};
+      shelf.state=await shelf.source.save([removal],'Remove unused artwork');
+      rememberArt(shelf,[removal]);
+      artSaved(shelf,'图片已删除。');
+    });
+  });
+}
+async function setOmitted(role:Role,ids:string[]){
+  await pending('正在更新图片选项…',async()=>{
+    const next={...profile,omitted:{...profile.omitted,[role]:ids}};
+    published.state=await source.save([{path:settings,value:JSON.stringify(next,null,2)+'\n'}],'Update available artwork');
+    profile=next;
+    artSaved(published,'图片选项已更新。');
+  });
+}
+function bindGallery(){
+  async function manage(scope?:string){
+    if(!await discard())return;
+    if(scope)input('art-scope').value=scope;
+    show('art');
+  }
+  button('art-tab').onclick=()=>manage();
+  for(const b of document.querySelectorAll<HTMLButtonElement>('[data-manage]')){
+    b.onclick=()=>manage(b.dataset.manage==='feature'&&input('visibility').value==='private'?'private':b.dataset.manage);
+  }
+  input('art-scope').onchange=()=>{notice();refreshGallery()};
+  button('restore-art').onclick=async()=>{
+    if(await ask('恢复内置图片？','恢复这个列表中已移除的内置选项，不会替换当前使用的图片。','恢复选项'))await setOmitted(artScope().role,[]);
+  };
+  const picker=input('art-file');
+  button('upload-art').onclick=()=>picker.click();
+  picker.onchange=async()=>{
+    const files=Array.from(picker.files??[]);
+    picker.value='';
+    if(!files.length)return;
+    const {role,shelf}=artScope();
+    const label=files.length+' 张'+(role==='background'?'背景图':'文章代表图');
+    if(!(shelf.private?await ask('添加私密代表图？',label+'将存入私有仓库。','确认保存'):await confirmSave(label)))return;
+    await pending('正在压缩并保存图片…',async()=>{
+      const changes=[];
+      let size=0;
+      for(const file of files){
+        const data=await compress(file);
+        size+=data.length;
+        if(size>45000000)throw Error('本次图片总量过大，请分批添加。');
+        changes.push(asChange(newUpload(role,data)));
+      }
+      shelf.state=await shelf.source.save(changes,'Add '+role+' artwork');
+      rememberArt(shelf,changes);
+      artSaved(shelf,'已添加 '+label+'。');
+    });
+  };
+}
 function start(){
+  bindTheme(previewTheme);
   if(window.top!==window.self||(!localhost&&!official)) {
     notice('请从站点正式地址或本机预览打开站主书房。',true);
     return;
@@ -194,7 +275,11 @@ function start(){
   input('filter').oninput=list;
   input('category-filter').onchange=list;
   input('visibility-filter').onchange=list;
-  input('visibility').onchange=visibility;
+  input('visibility').onchange=()=>{
+    renderPictures();
+    visibility();
+  };
+  bindGallery();
   button('remove-entry').onclick=deleteArticle;
   el('entries').addEventListener('click',event=>{
     const row=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-key]');
@@ -215,6 +300,8 @@ function start(){
         profile=data;
         dirty=false;
         rememberUploads(profile);
+        rememberArt(published,changes);
+        configure(published,vault,profile);
         fillProfile(profile);
         saved('');
       });
@@ -240,13 +327,14 @@ function start(){
       const moving=editing&&editing.shelf!==target;
       if((isNew||moving)&&Object.hasOwn(target.state.files,notePath(key)))throw Error('该链接已存在，请更换永久链接名。');
       const images=inlineChanges(raw);
-      const label='《'+title.title+'》'+(images.length?'及 '+images.length+' 张插图':'')+(attachment?'和 PDF 全文':'');
+      const feature=featureUpload();
+      const label='《'+title.title+'》'+(images.length?'及 '+images.length+' 张插图':'')+(feature?'和代表图':'')+(attachment?'和 PDF 全文':'');
       const confirmed=target.private?
         await ask('保存为仅自己可见？',label+'将存入私有仓库。'+(moving?'随后下架公开版。公开仓库中的历史记录和原有附件仍可访问。':''),'确认保存'):
         await confirmSave(label+(moving?'及其私有附件将对所有人公开，随后移除私有副本。文章':''));
       if(!confirmed)return;
       await pending('正在保存文章…',async()=>{
-        const warning=await storeDocument(target,editing,title,raw,[...images,...(attachment?[attachment]:[])]);
+        const warning=await storeDocument(target,editing,title,raw,[...images,...(feature?[feature]:[]),...(attachment?[attachment]:[])]);
         editing=null;
         input('filter').value='';input('category-filter').value='';input('visibility-filter').value='';
         show('library');

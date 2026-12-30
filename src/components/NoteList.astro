@@ -1,4 +1,5 @@
 ---
+import ArticleImage from './ArticleImage.astro';
 import {date, href, type Note} from '../lib/content';
 interface Props { items: Note[]; summary?: boolean }
 const {items, summary=true} = Astro.props;
@@ -7,12 +8,15 @@ const {items, summary=true} = Astro.props;
   {items.map(item => (
     <article data-category={item.data.category} data-tags={item.data.tags.join('|')}>
       <a href={href(item)}>
+        <div class="copy">
         <h3>{item.data.pinned && <span class="pin">置顶</span>}{item.data.title}</h3>
         {summary && <p>{item.data.description}</p>}
         <div class="meta">
           <time datetime={date(item)}>{date(item).replaceAll('-', '.')}</time>
           <span class="category">{item.data.category}</span>
         </div>
+        </div>
+        <ArticleImage image={item.data.image} thumbnail/>
       </a>
     </article>
   ))}
@@ -21,7 +25,9 @@ const {items, summary=true} = Astro.props;
   .pin { display:inline-block; vertical-align:middle; color:var(--green); border:1px solid currentColor; padding:2px 6px; margin:0 10px 3px 0; font:500 12px/1.4 var(--serif); letter-spacing:.08em }
   article { border-bottom:1px solid var(--faint) }
   article:first-child { border-top:1px solid var(--rule) }
-  article a { display:block; padding:22px 0 21px }
+  article a { display:flex; align-items:center; gap:clamp(12px,3vw,24px); padding:22px 0 21px }
+  .copy { flex:1; min-width:0; overflow-wrap:anywhere }
+  article a :global(img) { width:23%; max-width:136px; flex:none; aspect-ratio:1.4; object-fit:cover }
   h3 { font-size:21px; letter-spacing:.025em; line-height:1.6 }
   p { color:var(--text); margin-top:7px; font-size:15px; line-height:1.85; text-wrap:balance }
   .meta { margin-top:11px }

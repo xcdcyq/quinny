@@ -18,6 +18,9 @@ export interface Repository {
   save(changes:Change[], message:string):Promise<Snapshot>;
   close():void;
 }
+export function isArtwork(path:string){
+  return /^public\/media\/(?:cover|(?:background|feature)-[a-f0-9-]{36})\.webp$/.test(path);
+}
 export function isEntry(path:string) {
   return /^src\/content\/(blog|research|literature)\/(?!.*(?:_drafts|drafts|private)\/)(?!.*\.draft\.md$)[\p{L}\d_/-]+\.md$/u.test(path);
 }
@@ -115,8 +118,8 @@ export function github(token:string,vault=false):Repository {
     async save(changes,message) {
       if(vault)await checkRepository();
       if(!changes.length || changes.some(c=>c.remove ?
-        !isEntry(c.path) || !state.files[c.path] : c.binary ?
-        ![mediaPath('avatar'),mediaPath('cover')].includes(c.path) && !/^public\/media\/inline-[a-f0-9-]{36}\.webp$/.test(c.path) && !/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(c.path) : c.path!==settings && !isEntry(c.path))) throw new Error('不支持的文件。');
+        (!isEntry(c.path)&&!isArtwork(c.path)) || !state.files[c.path] : c.binary ?
+        c.path!==mediaPath('avatar') && !isArtwork(c.path) && !/^public\/media\/inline-[a-f0-9-]{36}\.webp$/.test(c.path) && !/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(c.path) : c.path!==settings && !isEntry(c.path))) throw new Error('不支持的文件。');
       if(await head()!==state.revision) throw new Error(conflict);
       const files={...state.files};
       const items=[];

@@ -34,7 +34,6 @@ export default defineConfig({
   base,
   output: 'static',
   trailingSlash: 'always',
-  redirects: { '/research/arrival/': base.replace(/\/$/, '') + '/blog/arrival/' },
   devToolbar: { enabled: false },
   markdown: {
     processor: unified({

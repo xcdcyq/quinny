@@ -1,0 +1,26 @@
+---
+import { Image } from 'astro:assets';
+import { pictures } from '../lib/pictures';
+import { url } from '../site';
+interface Props { image?:string; description?:string; thumbnail?:boolean; sample?:boolean }
+const { image='', description='', thumbnail=false, sample=false }=Astro.props;
+const preset=Object.hasOwn(pictures,image)?pictures[image]:undefined;
+const custom=/^media\/feature-[a-f0-9-]{36}\.webp$/.test(image);
+const caption=description||preset?.alt||'';
+---
+{thumbnail ? (
+  preset ? <Image src={preset.src} width={250} alt="" quality={88}/> :
+  custom && <img src={url(image)} alt="" loading="lazy" decoding="async"/>
+) : (preset||custom) && (
+  <figure>
+    {preset
+      ? <Image src={preset.src} alt={caption} widths={[600,1000,1500]} sizes="(max-width: 780px) 88vw, 700px" loading="eager"/>
+      : <img src={url(image)} alt={caption} decoding="async"/>}
+    {caption && <figcaption>{caption}{sample&&preset?.sample&&' · AI 生成示例'}</figcaption>}
+  </figure>
+)}
+<style>
+  figure { margin:0 auto 28px }
+  figure img { margin:auto; max-height:82vh; object-fit:contain }
+  figcaption { text-align:center; margin-top:8px; color:var(--muted); font-size:13px; overflow-wrap:anywhere }
+</style>

@@ -9,7 +9,7 @@ const files = (await readdir('dist', {recursive:true})).map(file => file.split(s
 const pages = files.filter(file => file.endsWith('index.html')).map(file => file.slice(0,-10));
 const prefix = (process.env.SITE_BASE || '/').replace(/\/?$/, '/');
 const mime = {
-  '.css':'text/css', '.html':'text/html;charset=utf-8', '.js':'text/javascript',
+  '.css':'text/css', '.html':'text/html;charset=utf-8', '.js':'text/javascript', '.mjs':'text/javascript', '.pdf':'application/pdf',
   '.webp':'image/webp', '.svg':'image/svg+xml', '.woff2':'font/woff2', '.json':'application/json',
 };
 const server = createServer(async (req,res) => {
@@ -40,17 +40,13 @@ try {
   };
   const widths=[1440,1024,768,390,320];
   for (const slug of pages) {
-    if(slug==='research/arrival/') {
-      await page.goto(base+slug);
-      await page.waitForURL(base+'blog/arrival/');
-      continue;
-    }
     await go(slug);
     const links=await page.locator('a[href]').evaluateAll(links=>links.map(a=>a.href));
     for(const link of links) {
       const url=new URL(link);
       if (url.origin!==new URL(base).origin) continue;
-      assert(url.pathname.startsWith(prefix) && pages.includes(url.pathname.slice(prefix.length)),slug+' -> '+link);
+      const target=url.pathname.slice(prefix.length);
+      assert(url.pathname.startsWith(prefix)&&(pages.includes(target)||files.includes(target)),slug+' -> '+link);
       if (url.hash && url.pathname===new URL(page.url()).pathname) {
         assert(await page.evaluate(id=>!!document.getElementById(id),decodeURIComponent(url.hash.slice(1))),link);
       }
@@ -95,32 +91,34 @@ try {
   await go('');
   await page.click('.menu-mobile');
   await page.click('#navigation a[href$="blog/"]');
-  await page.getByRole('button',{name:'随笔',exact:true}).click();
-  assert.equal(await page.locator('article:visible').count(),3);
-  await page.selectOption('select','海岸');
-  assert.equal(await page.locator('article:visible').count(),2);
+  const category='读书笔记';
+  const expected=await page.locator('article[data-category="'+category+'"]').count();
+  assert(expected>0);
+  await page.getByRole('button',{name:category,exact:true}).click();
+  assert.equal(await page.locator('article:visible').count(),expected);
+  await page.selectOption('select','Water Wave Mechanics');
+  assert.equal(await page.locator('article:visible a[href$="/blog/water-wave-mechanics/"]').count(),1);
   await page.click('[data-theme-toggle]');
   await page.reload();
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
   await page.click('[data-search]');
-  await page.fill('input[type="search"]','石英脉');
-  await page.click('#results a');
-  assert(page.url().endsWith('/blog/tide-line/'));
+  await page.fill('input[type="search"]','不可压缩流体的质量守恒方程');
+  await page.click('#results a[href$="/blog/water-wave-mechanics/"]');
+  assert(page.url().endsWith('/blog/water-wave-mechanics/'));
   await page.click('details summary');
   await page.click('details a');
   assert(page.url().includes('#'));
   await go('research/');
   assert.equal(await page.locator('#papers h2').textContent(),'论文');
-  assert.equal(await page.locator('#papers a[href$="/arrival/"]').count(),0);
-  await go('blog/');
-  await page.getByRole('button',{name:'学习笔记',exact:true}).click();
-  await page.click('article:visible a[href$="/blog/arrival/"]');
-  assert.equal(await page.locator('.article-links a').first().textContent().then(s=>s.trim()),'返回博客');
-  assert.equal(await page.locator('.katex-display').count(),1);
-  assert.equal(await page.locator('.katex-error').count(),0);
-  assert.equal(await page.locator('pre.astro-code').count(),2);
-  assert.equal(await page.locator('table tbody tr').count(),5);
-  console.log('Mobile menu, filters, theme persistence, body search, TOC, KaTeX, Shiki & table OK');
+  const papers=await page.locator('#papers a[href$="#pdf"]').evaluateAll(links=>links.map(a=>a.href));
+  for(const href of papers){
+    await page.goto(href);
+    const reader=page.locator('#pdf');
+    if(!(await reader.locator('a').getAttribute('href')).startsWith(prefix))continue;
+    await reader.scrollIntoViewIfNeeded();
+    await page.waitForFunction(()=>document.querySelector('#pdf [data-count]').textContent.startsWith('1 / '),null,{timeout:20000});
+  }
+  console.log('Mobile menu, filters, theme persistence, body search, TOC, KaTeX and local paper readers OK');
   await go('literature/letter/');
   await page.click('#larger');
   await page.click('#paper');

@@ -1,7 +1,6 @@
-const root = document.documentElement;
+import { bindTheme } from './theme';
 const menu = document.querySelector<HTMLButtonElement>('.menu-mobile')!;
 const navigation = document.querySelector<HTMLElement>('#navigation')!;
-const themeButton = document.querySelector<HTMLButtonElement>('[data-theme-toggle]')!;
 const dialog = document.querySelector<HTMLDialogElement>('#search')!;
 const input = dialog.querySelector('input')!;
 const results = document.querySelector<HTMLElement>('#results')!;
@@ -14,16 +13,7 @@ menu.onclick = () => setMenu(!navigation.classList.contains('is-open'));
 document.addEventListener('click', event => {
   if (!(event.target as Element).closest('.mast')) setMenu(false);
 });
-function labelTheme() {
-  themeButton.title = root.dataset.theme === 'dark' ? '切换浅色模式' : '切换深色模式';
-  themeButton.setAttribute('aria-label', themeButton.title);
-}
-labelTheme();
-themeButton.onclick = () => {
-  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-  labelTheme();
-  try { localStorage.setItem('quinny.theme', root.dataset.theme); } catch {}
-};
+bindTheme();
 
 type Result = { title: string; href: string; content: string; category: string };
 let index: Result[] | undefined;

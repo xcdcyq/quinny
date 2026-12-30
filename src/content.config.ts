@@ -16,6 +16,7 @@ const note = common.extend({
   pinned: z.boolean().default(false),
   featured: z.number().positive().optional(),
   image: z.string().optional(),
+  imageAlt: z.string().optional(),
 });
 
 const loader = (name: string) => glob({

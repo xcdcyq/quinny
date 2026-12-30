@@ -1,5 +1,5 @@
 ---
-import { Image } from 'astro:assets';
+import ArticleImage from '../components/ArticleImage.astro';
 import Cover from '../components/Cover.astro';
 import AuthorProfile from '../components/AuthorProfile.astro';
 import Shell from '../layouts/Shell.astro';
@@ -7,7 +7,6 @@ import NoteList from '../components/NoteList.astro';
 import Icon from '../components/Icon.astro';
 import {site, url} from '../site';
 import {href, notes} from '../lib/content';
-import {pictures} from '../lib/pictures';
 
 const entries = await notes();
 const recent = [...entries.filter(e=>e.data.pinned), ...entries.filter(e=>!e.data.pinned).slice(0,5)];
@@ -35,7 +34,7 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
         <div class="selection">
           {selected.map(item => (
             <a href={href(item)}>
-              {item.data.image && pictures[item.data.image] && <Image src={pictures[item.data.image].src} width={250} alt="" quality={88} />}
+              <ArticleImage image={item.data.image} thumbnail/>
               <div>
                 <h3>{item.data.title}</h3>
                 <div class="meta"><span class="category">{item.data.category}</span></div>
@@ -63,7 +62,7 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
   aside { border-left:1px solid var(--rule); padding-left:clamp(36px,4.2vw,64px) }
   .selection { border-top:1px solid var(--rule); display:grid; gap:25px; padding-top:26px }
   .selection a { display:flex; align-items:center; gap:19px }
-  .selection img { width:31%; aspect-ratio:1.5; object-fit:cover; flex:none }
+  .selection :global(img) { width:31%; aspect-ratio:1.5; object-fit:cover; flex:none }
   .selection h3 { font-size:17px; line-height:1.7; letter-spacing:.02em }
   .selection .meta { margin-top:7px; font-size:12px; gap:6px 8px }
   .selection .meta span+span::before { margin-right:8px }
@@ -84,7 +83,7 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
     .columns { grid-template-columns:1fr; gap:36px; margin-top:31px }
     aside { padding:0; border:none }
     .selection a { gap:18px }
-    .selection img { max-width:125px }
+    .selection :global(img) { max-width:125px }
     .selection h3 { font-size:17px }
     .hero { min-height:300px }
   }
