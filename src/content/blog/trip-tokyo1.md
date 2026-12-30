@@ -5,6 +5,8 @@ date: 2025-11-19
 category: 旅行札记
 tags:
   - 旅行
+image: media/feature-e6dd4443-4459-461c-9857-065e0bb8f944.webp
+imageAlt: 上野街头
 ---
 
 &emsp;&emsp;这次旅行的缘由还得从2025年7月末发生在俄罗斯堪察加的一次地震说起。
