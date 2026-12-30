@@ -44,7 +44,14 @@ const {src}=Astro.props;
     try{
       const pdfjs=await import('pdfjs-dist');
       pdfjs.GlobalWorkerOptions.workerSrc=worker;
-      const doc=await pdfjs.getDocument({url:reader.querySelector('a')!.href,useWasm:false}).promise;
+      const assets=new URL(import.meta.env.BASE_URL.replace(/\/$/,'')+'/pdf-assets/',location.origin).href;
+      const doc=await pdfjs.getDocument({
+        url:reader.querySelector('a')!.href,
+        cMapUrl:assets+'cmaps/',
+        cMapPacked:true,
+        standardFontDataUrl:assets+'standard_fonts/',
+        wasmUrl:assets+'wasm/'
+      }).promise;
       let index=1, zoom=1, rendering=false, pending=false;
       async function render(){
         if(rendering){pending=true;return}

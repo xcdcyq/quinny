@@ -101,6 +101,7 @@ async function save(changes){
 }
 const mime={'.css':'text/css','.html':'text/html; charset=utf-8','.json':'application/json','.js':'text/javascript','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
 mime['.pdf']='application/pdf';
+mime['.wasm']='application/wasm';
 mime['.mjs']='text/javascript';
 await prepare();
 await build();

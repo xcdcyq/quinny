@@ -9,7 +9,7 @@ const files = (await readdir('dist', {recursive:true})).map(file => file.split(s
 const pages = files.filter(file => file.endsWith('index.html')).map(file => file.slice(0,-10));
 const prefix = (process.env.SITE_BASE || '/').replace(/\/?$/, '/');
 const mime = {
-  '.css':'text/css', '.html':'text/html;charset=utf-8', '.js':'text/javascript', '.mjs':'text/javascript', '.pdf':'application/pdf',
+  '.css':'text/css', '.html':'text/html;charset=utf-8', '.js':'text/javascript', '.mjs':'text/javascript', '.pdf':'application/pdf', '.wasm':'application/wasm',
   '.webp':'image/webp', '.svg':'image/svg+xml', '.woff2':'font/woff2', '.json':'application/json',
 };
 const server = createServer(async (req,res) => {
@@ -28,6 +28,9 @@ const errors=[];
 try {
   const page=await browser.newPage({colorScheme:'light'});
   page.setDefaultTimeout(6000);
+  page.on('console',message=>{
+    if(/failed to initialize|Unable to decode image|Ensure that the .* API parameter is provided|Dependent image isn't ready/i.test(message.text()))errors.push(message.text());
+  });
   page.on('pageerror', e=>errors.push(e.message));
   page.on('response', r=>{ if (r.status()>=400) errors.push(r.url()+' '+r.status()); });
   const go = async path => {

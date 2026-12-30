@@ -1,3 +1,6 @@
+import { cp } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { createRequire } from 'node:module';
 import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import remarkMath from 'remark-math';
@@ -33,6 +36,17 @@ export default defineConfig({
   site: process.env.SITE_ORIGIN || 'http://localhost:4321',
   base,
   output: 'static',
+  integrations: [{
+    name: 'pdf-reader-assets',
+    hooks: {
+      'astro:build:done': async ({dir}) => {
+        const root=dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
+        await Promise.all(['cmaps','standard_fonts','wasm'].map(folder=>
+          cp(join(root,folder),new URL('pdf-assets/'+folder+'/',dir),{recursive:true})
+        ));
+      }
+    }
+  }],
   trailingSlash: 'always',
   devToolbar: { enabled: false },
   markdown: {
