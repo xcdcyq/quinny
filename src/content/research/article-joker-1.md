@@ -8,7 +8,6 @@ original: https://jokerofacademics.com/academics/article.php?id=2109
 pdf: media/paper-4ed1fb52-9360-452a-92ca-a3549e4df5f0.pdf
 category: 论文
 tags: []
-featured: 2
 image: media/feature-98c74ad6-50c9-406c-9036-5b2ebc507fb6.webp
 imageAlt: joker论文流速图
 ---
