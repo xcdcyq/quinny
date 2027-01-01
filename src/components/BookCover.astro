@@ -1,0 +1,43 @@
+---
+import type {Book} from '../lib/personal';
+import {ink,cloths} from '../lib/covers';
+import {url} from '../site';
+interface Props {book:Book; index:number}
+const {book,index}=Astro.props;
+const english=/^[a-z]/i.test(book.title);
+const style=book.pattern??0;
+const color=book.color??cloths[0][1];
+const paths=Array.from({length:16},(_,i)=>{
+  const y=i*2.6;
+  if(style===2)return 'M-8 '+(5+y)+' Q48 '+(55-y*1.4)+' 104 '+(5+y);
+  if(style===0)return 'M-10 '+(20+y*.66)+' C38 '+(-18+y)+' 48 '+(55+y*.28)+' 110 '+(11+y*.74);
+  return 'M-5 '+(26+y*.48)+' Q26 '+(i-20)+' 55 '+(y*.6+20)+' T110 '+(y*.64+23);
+});
+---
+<span style={{'--cloth':color,'--printing':ink(color)}} class:list={['volume-cover',{'long-title':book.title.length>14,english}]} aria-hidden="true">
+  {book.image?<img src={url(book.image)} alt="" loading="lazy"/>:<>
+    <span class="edition">{book.genre}</span>
+    <span class="jacket-title">{book.title}</span>
+    {(style===1)?
+      <svg class="emblem" viewBox="0 0 100 60" fill="none" stroke="currentColor" stroke-width=".6">
+        <circle cx="50" cy="30" r="24"/><circle cx="50" cy="30" r="21"/>
+        {Array.from({length:12},(_,i)=><ellipse cx="50" cy="30" rx="7" ry="19" transform={'rotate('+(i*15)+' 50 30)'}/>)}
+      </svg>:
+      <svg class="waves" viewBox="0 0 100 60" fill="none" stroke="currentColor" stroke-width=".35">
+        {paths.map(d=><path d={d}/>)}
+      </svg>}
+    <span class="folio">Nº {String(index+1).padStart(2,'0')}</span>
+  </>}
+</span>
+<style>
+  .volume-cover { position:relative; display:flex; flex-direction:column; box-sizing:border-box; aspect-ratio: .704; width:100%; container-type:inline-size; isolation:isolate; color:var(--printing); background:var(--cloth); box-shadow:inset 1px 0 0 #0002,2px 3px 0 -1px #c5bda9,3px 4px 0 -1px #777261; overflow:hidden; text-align:left }
+  .volume-cover::after { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg,#14170f30,transparent 2%,#ffffff14 4%,#11070032 5%,transparent 7%),repeating-linear-gradient(90deg,transparent 0 1px,#f5e4be08 1px 2px),repeating-linear-gradient(0deg,#10000008 0 1px,transparent 1px 3px); }
+  .volume-cover img { width:100%;height:100%;object-fit:cover }
+  .edition { font:500 5.5cqw/1.5 var(--serif); border-bottom:1px solid; margin:10cqw 9cqw 6cqw 13cqw; padding-bottom:3.5cqw; letter-spacing:.14em; opacity:.88; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .jacket-title { font:600 10.5cqw/1.48 var(--serif); margin:0 7cqw 0 13cqw; text-wrap:balance; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; overflow:hidden }
+  .long-title .jacket-title { font-size:7.3cqw; -webkit-line-clamp:4; }
+  .english .jacket-title { font:500 8.8cqw/1.1 var(--latin),var(--serif); text-wrap:pretty }
+  .waves,.emblem { position:absolute; bottom:10%; width:100%; opacity:.75 }
+  .emblem { width:82%; left:11%; bottom:13% }
+  .folio { font:italic 6.4cqw/1 var(--latin); letter-spacing:.05em; position:absolute; bottom:5%; right:10%; }
+</style>

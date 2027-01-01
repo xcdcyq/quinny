@@ -25,6 +25,10 @@ const filters=[
         <div class="archive-signature"><a href={url('about/')}>{nickname}</a><i></i><em lang="en">Archive</em></div>
         <h1>岁时录 <Seal/></h1>
         <p>写作与研究归档{span && <span>{span}</span>}</p>
+        <nav class="archive-shortcuts" aria-label="个人空间">
+          <a class="link" href={url('bookshelf/')}>个人书架 <Icon name="right" size={16}/></a>
+          <a class="link" href={url('travel/')}>旅行足迹 <Icon name="right" size={16}/></a>
+        </nav>
       </div>
       <Seascape archive/>
     </header>

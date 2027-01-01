@@ -1,3 +1,4 @@
+import { bindPersonal } from './personal';
 import { caption, gallery } from './photos';
 import { url, type Photo, type Profile } from '../site';
 import * as localDrafts from './drafts';
@@ -14,6 +15,7 @@ import { editorKind, bindInlineImages, inlineChanges, el, input, button, form, t
 
 const titles:Title[]=JSON.parse(el('library').dataset.titles!);
 const names=Object.fromEntries(Array.from(el<HTMLSelectElement>('kind').options,o=>[o.value,o.text]));
+let personal:ReturnType<typeof bindPersonal>;
 let source:Repository;
 let published:Shelf;
 let vault:Shelf|undefined;
@@ -75,12 +77,13 @@ const confirmSave=(label:string)=>ask(
   localhost?'保存到本地':'确认发布'
 );
 function changed(){dirty=true;notice()}
-function show(view:'profile'|'library'|'editor'|'art'){
+function show(view:'profile'|'library'|'editor'|'art'|'personal'){
   dirty=false;
   notice();
-  for(const id of ['profile','library','editor','art'])el(id).hidden=view!==id;
+  for(const id of ['profile','library','editor','art','personal'])el(id).hidden=view!==id;
   button('appearance').setAttribute('aria-pressed',String(view==='profile'));
   button('writing').setAttribute('aria-pressed',String(view==='library'||view==='editor'));
+  button('personal-tab').setAttribute('aria-pressed',String(view==='personal'));
   button('art-tab').setAttribute('aria-pressed',String(view==='art'));
   configure(published,vault,profile);
   if(view==='art')refreshGallery();
@@ -118,7 +121,7 @@ function list(){
   }
   if(!entries.children.length)entries.textContent='没有匹配的文章。';
 }
-function recordRow(title:string,info:string,actions:[string,()=>void][]){
+function recordRow(title:string,info:string,actions:[string,()=>void][],target='recovery-rows'){
   const row=document.createElement('article');
   row.className='record-row';
   const name=document.createElement('b'),meta=document.createElement('small'),copy=document.createElement('div');
@@ -129,7 +132,7 @@ function recordRow(title:string,info:string,actions:[string,()=>void][]){
     action.textContent=label;action.type='button';action.onclick=run;
     tools.append(action);
   }
-  row.append(copy,tools);el('recovery-rows').append(row);
+  row.append(copy,tools);el(target).append(row);
 }
 let shelfRequest=0;
 async function showShelf(name:string){
@@ -185,6 +188,7 @@ async function resumeDraft(item:localDrafts.Draft){
   const raw=current?await origin.source.read(path):'';
   startEditor(current,raw,await previews(origin,raw+'\n'+field.body));
   applyDraft(item.editor);
+  personal.begin(current?.shelf.private?'':current?.key??'',item.editor.personal);
   if(conflict)input('slug').value='';
   localDrafts.begin(current,item);
   visibility();dirty=true;
@@ -204,6 +208,7 @@ async function versions(current:Document,deleted?:Deleted){
   });
 }
 function visibility(){
+  personal.visibility();
   const privateMode=input('visibility').value==='private';
   const moving=editing && editing.shelf.private!==privateMode;
   text('visibility-hint',localhost?'本机副本不连接私有仓库。':privateMode
@@ -217,6 +222,7 @@ function startEditor(current:Document|null,raw:string,images=new Map<string,stri
   button('history').hidden=button('remove-entry').hidden=!current;
   localDrafts.begin(current);
   fillEditor(current?.key||'',raw,input('category-filter').value||'blog',images);
+  personal.begin(current?.shelf.private?'':current?.key??'');
   visibility();
   show('editor');
 }
@@ -252,6 +258,7 @@ async function connect(){
   try{
     published={source,state:await source.open(),titles,private:false};
     profile=await loadProfile(source);
+    await personal.load();
   }catch(e){source.close();privateSource?.close();throw e}
   let reason='';
   if(privateSource){
@@ -267,6 +274,7 @@ async function connect(){
   el('logout').hidden=false;
   show('profile');
   el<HTMLOptionElement>('private-art').disabled=!vault;
+  if(personal.fromMap()){show('personal');return}
   const requested=new URLSearchParams(location.search).get('edit');
   if(requested){
     history.replaceState(null,'',location.pathname);
@@ -406,6 +414,10 @@ function start(){
     if(!await discard())return;
     dirty=false;source.close();vault?.source.close();location.replace(url('admin/'));
   };
+  personal=bindPersonal({current:()=>published,confirmSave,ask,pending,saved,notice,recordRow});
+  button('personal-tab').onclick=async()=>{
+    if(await discard()){show('personal');personal.open()}
+  };
   button('appearance').onclick=async()=>{if(el('profile').hidden&&await discard())show('profile')};
   button('writing').onclick=button('back').onclick=async()=>{if(await discard())show('library')};
   button('revert').onclick=async()=>{if(await discard())show('profile')};
@@ -451,7 +463,8 @@ function start(){
     startEditor(null,'');input('title').focus();
   };
   bindInlineImages();
-  input('kind').onchange=switchKind;
+  input('kind').onchange=()=>{switchKind();personal.visibility()};
+  input('sample').onchange=personal.visibility;
   form('editor').oninput=()=>{
     changed();localDrafts.schedule();clearTimeout(editorTimer);
     editorTimer=window.setTimeout(renderPreview,180);
@@ -468,14 +481,16 @@ function start(){
       if((isNew||moving)&&Object.hasOwn(target.state.files,notePath(key)))throw Error('该链接已存在，请更换永久链接名。');
       const images=inlineChanges(raw);
       const feature=featureUpload();
-      const label='《'+title.title+'》'+(images.length?'及 '+images.length+' 张插图':'')+(feature?'和代表图':'')+(attachment?'和 PDF 全文':'');
+      const links=target.private?undefined:personal.prepare(key);
+      const label='《'+title.title+'》'+(images.length?'及 '+images.length+' 张插图':'')+(feature?'和代表图':'')+(attachment?'和 PDF 全文':'')+(links?'及关联的书架或足迹信息':'');
       const confirmed=target.private?
         await ask('保存为仅自己可见？',label+'将存入私有仓库。'+(moving?'随后下架公开版。公开仓库中的历史记录和原有附件仍可访问。':''),'确认保存'):
         await confirmSave(label+(moving?'及其私有附件将对所有人公开，随后移除私有副本。文章':''));
       if(!confirmed)return;
       await pending('正在保存文章…',async()=>{
         await localDrafts.flush();
-        const warning=await storeDocument(target,editing,title,raw,[...images,...(feature?[feature]:[]),...(attachment?[attachment]:[])]);
+        const warning=await storeDocument(target,editing,title,raw,[...images,...(feature?[feature]:[]),...(attachment?[attachment]:[]),...(links?.files??[])]);
+        links?.done();
         await localDrafts.finish();
         editing=null;
         input('filter').value='';input('category-filter').value='';input('visibility-filter').value='';

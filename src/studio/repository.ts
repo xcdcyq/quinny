@@ -5,6 +5,7 @@ export const privateRepo='xcdcyq/quinny-private';
 const privateRepoId=1516561986;
 const ownerId = 165023332;
 export const settings = 'src/profile.json';
+export const collectionsPath = 'src/personal.json';
 export const localhost = ['127.0.0.1','localhost','[::1]'].includes(location.hostname);
 export const official = location.origin==='https://xcdcyq.github.io' && location.pathname.startsWith('/quinny/admin/');
 export const mediaPath = (name: string) => 'public/media/'+name+'.webp';
@@ -23,7 +24,7 @@ export interface Repository {
   close():void;
 }
 export function isArtwork(path:string){
-  return /^public\/media\/(?:cover|(?:background|feature|photo)-[a-f0-9-]{36})\.webp$/.test(path);
+  return /^public\/media\/(?:cover|(?:background|feature|photo|collection)-[a-f0-9-]{36})\.webp$/.test(path);
 }
 export function isEntry(path:string) {
   return /^src\/content\/(blog|research|literature)\/(?!.*(?:_drafts|drafts|private)\/)(?!.*\.draft\.md$)[\p{L}\d_/-]+\.md$/u.test(path);
@@ -138,7 +139,7 @@ export function github(token:string,vault=false):Repository {
       if(vault)await checkRepository();
       if(!changes.length || changes.some(c=>c.remove ?
         (!isEntry(c.path)&&!isArtwork(c.path)&&!isTrash(c.path)) || !state.files[c.path] : c.binary ?
-        c.path!==mediaPath('avatar') && !isArtwork(c.path) && !/^public\/media\/inline-[a-f0-9-]{36}\.webp$/.test(c.path) && !/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(c.path) : c.path!==settings && !isEntry(c.path) && !isTrash(c.path))) throw new Error('不支持的文件。');
+        c.path!==mediaPath('avatar') && !isArtwork(c.path) && !/^public\/media\/inline-[a-f0-9-]{36}\.webp$/.test(c.path) && !/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(c.path) : c.path!==settings && (vault||c.path!==collectionsPath) && !isEntry(c.path) && !isTrash(c.path))) throw new Error('不支持的文件。');
       if(await head()!==state.revision) throw new Error(conflict);
       const files={...state.files};
       const items=[];

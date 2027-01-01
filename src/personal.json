@@ -1,0 +1,188 @@
+{
+  "books": [
+    {
+      "id": "water-wave-mechanics",
+      "title": "Water Wave Mechanics for Engineers and Scientists",
+      "credit": "Robert G. Dean · Robert A. Dalrymple",
+      "status": "在读",
+      "genre": "工程与数学",
+      "refs": [
+        "blog/water-wave-mechanics",
+        "blog/reading-2026-12-02",
+        "blog/reading-2026-11-04",
+        "blog/reading-2026-11-03",
+        "blog/reading-2026-07-28"
+      ],
+      "pattern": 0,
+      "color": "#225456"
+    },
+    {
+      "id": "selected-works",
+      "title": "毛泽东选集",
+      "credit": "毛泽东",
+      "status": "在读",
+      "genre": "政治与思想",
+      "refs": [
+        "blog/reading-2026-12-17",
+        "blog/reading-2026-12-15",
+        "blog/reading-2026-12-13",
+        "blog/reading-2026-12-11",
+        "blog/reading-2026-12-09",
+        "blog/reading-2026-12-06",
+        "blog/reading-2026-12-03",
+        "blog/reading-2026-06-09"
+      ],
+      "pattern": 1,
+      "color": "#8d3931"
+    },
+    {
+      "id": "pde",
+      "title": "偏微分方程导论",
+      "credit": "Walter Strauss",
+      "status": "在读",
+      "genre": "工程与数学",
+      "refs": [
+        "blog/reading-2026-10-22"
+      ],
+      "pattern": 2,
+      "color": "#dfd2b7"
+    },
+    {
+      "id": "manifesto",
+      "title": "共产党宣言",
+      "credit": "马克思、恩格斯",
+      "status": "读过",
+      "genre": "政治与思想",
+      "refs": [
+        "blog/reading-2026-03-13"
+      ],
+      "pattern": 1,
+      "color": "#453439"
+    },
+    {
+      "id": "capital",
+      "title": "试论“特色”资本的崛起和中国工人阶级再解放之路",
+      "credit": "寒流急",
+      "status": "读过",
+      "genre": "政治与思想",
+      "refs": [
+        "blog/reading-2026-03-12"
+      ],
+      "pattern": 3,
+      "color": "#40526a"
+    }
+  ],
+  "places": [
+    {
+      "id": "tokyo",
+      "title": "东京",
+      "credit": "日本",
+      "lat": 35.68,
+      "lng": 139.69,
+      "when": "2025-11-19",
+      "caption": "在成田机场落地，乘列车抵达上野。第一次走在日本街头，晚饭是师兄请的拉面。",
+      "refs": [
+        "blog/trip-tokyo1"
+      ],
+      "image": "media/feature-e6dd4443-4459-461c-9857-065e0bb8f944.webp"
+    },
+    {
+      "id": "quzhou",
+      "title": "衢州",
+      "credit": "中国 · 浙江",
+      "lat": 28.94,
+      "lng": 118.87,
+      "when": "2027 跨年",
+      "caption": "时隔四年重回衢州，和妈妈一起在体育场看跨年演唱会。",
+      "refs": [
+        "blog/2027"
+      ]
+    },
+    {
+      "id": "hangzhou",
+      "title": "杭州",
+      "credit": "中国 · 浙江",
+      "lat": 30.27,
+      "lng": 120.15,
+      "when": "2026-12-19",
+      "caption": "在大食堂东侧楼梯下拍摄的雪景。",
+      "refs": [
+        "blog/frames"
+      ],
+      "image": "media/inline-500c514c-1bd9-4439-a341-5eaf6f47e91f.webp"
+    },
+    {
+      "id": "vancouver",
+      "title": "温哥华",
+      "credit": "加拿大",
+      "lat": 49.28,
+      "lng": -123.12,
+      "when": "2026 暑假",
+      "caption": "一个月的交流时光。七月，在 UBC 的夜里写下了读完水波力学第五章的笔记。",
+      "refs": [
+        "blog/reading-2026-07-28",
+        "blog/2027"
+      ]
+    },
+    {
+      "id": "wuyi",
+      "title": "武夷山",
+      "credit": "中国 · 天游峰附近（景区参考点）",
+      "lat": 27.6556,
+      "lng": 117.9484,
+      "when": "2026 上半年",
+      "caption": "登武夷山。",
+      "refs": [
+        "blog/2027"
+      ]
+    },
+    {
+      "id": "shenyang",
+      "title": "沈阳",
+      "credit": "中国 · 辽宁",
+      "lat": 41.8,
+      "lng": 123.43,
+      "when": "2026 上半年",
+      "caption": "东北之行，在新年感悟中记下的四处足迹之一。",
+      "refs": [
+        "blog/2027"
+      ]
+    },
+    {
+      "id": "jilin",
+      "title": "吉林",
+      "credit": "中国 · 吉林",
+      "lat": 43.7,
+      "lng": 126.2,
+      "when": "2026 上半年",
+      "caption": "东北之行。仅按吉林地区标记。",
+      "refs": [
+        "blog/2027"
+      ]
+    },
+    {
+      "id": "changbai",
+      "title": "长白山",
+      "credit": "中国 · 吉林",
+      "lat": 42.05,
+      "lng": 128.03,
+      "when": "2026 上半年",
+      "caption": "东北之行，走到长白山。",
+      "refs": [
+        "blog/2027"
+      ]
+    },
+    {
+      "id": "harbin",
+      "title": "哈尔滨",
+      "credit": "中国 · 黑龙江",
+      "lat": 45.8,
+      "lng": 126.53,
+      "when": "2026 上半年",
+      "caption": "东北之行，在新年感悟中记下的四处足迹之一。",
+      "refs": [
+        "blog/2027"
+      ]
+    }
+  ]
+}

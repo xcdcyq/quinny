@@ -12,6 +12,9 @@ import '../../styles/studio.css';
 import coast from '../../assets/coast.png';
 import headland from '../../assets/headland-day.png';
 import Icon from '../../components/Icon.astro';
+import {patterns,cloths} from '../../lib/covers';
+import BookCover from '../../components/BookCover.astro';
+import TravelMap from '../../components/TravelMap.astro';
 import AuthorProfile from '../../components/AuthorProfile.astro';
 import Seascape from '../../components/Seascape.astro';
 import { defaultAvatar } from '../../lib/avatar';
@@ -22,7 +25,7 @@ const covers = await Promise.all([
   {id:'coast',name:'动态灯塔',src:headland},
   ...Object.entries(pictures).map(([id,p])=>({id,name:p.title,src:p.src})),
 ].map(async item=>({...item,preview:(await getImage({src:item.src,width:1000,format:'webp'})).src})));
-const kinds = {blog:'博客',study:'学习笔记',reading:'读书笔记',journal:'文献学习日志',research:'论文',literature:'文学'};
+const kinds = {blog:'博客',study:'学习笔记',reading:'读书笔记',travel:'旅行札记',journal:'文献学习日志',research:'论文',literature:'文学'};
 const titles=(await Promise.all([getCollection('blog'),getCollection('research'),getCollection('literature')]))
   .flat().filter(item=>!item.data.draft).map(item=>({
     key:item.collection+'/'+item.id, title:item.data.title, day:item.data.date.toISOString().slice(0,10),
@@ -87,8 +90,22 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
           <button id="appearance" aria-pressed="true">首页与资料</button>
           <button id="writing" aria-pressed="false">文章管理</button>
           <button id="art-tab" aria-pressed="false">图片库</button>
+          <button id="personal-tab" aria-pressed="false">书架与足迹</button>
           <span id="environment"></span>
         </nav>
+        <section id="personal" hidden>
+          <div class="section-head">
+            <h1 id="personal-heading">个人书架</h1>
+            <button type="button" id="personal-add" class="primary">添加书籍</button>
+          </div>
+          <div class="inline-actions" id="personal-kind">
+            <button data-collection="books" type="button" aria-pressed="true">个人书架</button>
+            <button data-collection="places" type="button" aria-pressed="false">旅行足迹</button>
+            <a class="link" id="personal-link" href={url('bookshelf/')} target="_blank" rel="noopener">查看页面 ↗</a>
+          </div>
+          <p class="hint">发布后的书目和地点公开可见。删除条目不会删除文章或图片。</p>
+          <div id="personal-list"></div>
+        </section>
         <section id="art" hidden>
           <div class="section-head">
             <div class="heading"><h1>图片库</h1><span class="english" lang="en">Images</span></div>
@@ -213,6 +230,21 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
               </div>
               <label>标题<input id="title" placeholder="写下文章标题" maxlength="300" required/></label>
               <label>摘要<textarea id="description" rows="3" maxlength="5000" required></textarea></label>
+              <input type="hidden" id="article-personal"/>
+              <fieldset id="article-links" hidden>
+                <legend>书架与足迹</legend>
+                {(['books','places'] as const).map(group=>
+                  <div class="attach" id={'attach-'+group}>
+                    <div class="attach-line">
+                      <label>{group==='books'?'所属书籍':'旅行地点'}
+                        <select id={'select-'+group}><option value="">选择已有条目…</option></select>
+                      </label>
+                      <button type="button" class="link" id={'add-'+group}>{group==='books'?'＋ 新增书籍':'＋ 添加地点'}</button>
+                    </div>
+                    <div class="attached" id={'attached-'+group}></div>
+                  </div>)}
+                <p class="hint">可关联多项。新增条目和关联随公开文章一起保存。</p>
+              </fieldset>
               <fieldset id="paper-info" hidden>
                 <legend>论文信息</legend>
                 <label>作者<input id="authors" placeholder="按署名顺序填写"/></label>
@@ -287,6 +319,54 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
         </form>
       </div>
     </main>
+    <dialog id="personal-dialog" aria-labelledby="personal-title">
+      <form id="personal-editor">
+        <div class="version-head"><h2 id="personal-title">编辑书籍</h2><button type="button" id="personal-close" aria-label="关闭"><Icon name="close"/></button></div>
+        <label><span id="item-label">书名</span><input id="item-name" required maxlength="140" pattern=".*\S.*"/></label>
+        <label><span id="credit-label">作者</span><input id="item-credit" maxlength="110"/></label>
+        <fieldset class="pair" id="book-fields">
+          <label>阅读状态<select id="item-state">{['想读','在读','读过','重读','搁置'].map(s=><option value={s}>{s}</option>)}</select></label>
+          <label>类别<input id="item-genre" required maxlength="32" placeholder="文学、历史、工程…" pattern=".*\S.*"/></label>
+        </fieldset>
+        <fieldset id="jacket">
+          <legend>封面模板</legend>
+          <div id="patterns">
+            {patterns.map((name,i)=><button type="button" data-pattern={i} aria-pressed={i===0}>
+              <BookCover book={{id:'',credit:'',status:'',title:'书名',genre:'类别',pattern:i,refs:[]}} index={0}/>
+              <span>{name}</span>
+            </button>)}
+          </div>
+          <div id="cloths" role="group" aria-label="封面颜色">
+            {cloths.map(([name,color])=><button type="button" aria-label={name} title={name} data-color={color} style={{'--cloth':color}}></button>)}
+            <label>自选色<input id="item-color" type="color" value={cloths[0][1]}/></label>
+          </div>
+          <p class="hint">上传的封面会优先显示，移除图片即可使用模板。</p>
+        </fieldset>
+        <fieldset id="place-fields" hidden disabled>
+          <label>到访时间<input id="item-when" required maxlength="28" pattern="[0-9]{4}.*" placeholder="以四位年份开头，例如 2026 夏或 2026-07-28"/></label>
+          <p class="hint">拖动地图，点击选取大致位置，或直接填写经纬度。经纬度使用十进制度，避免标记私人住址。</p>
+          <TravelMap picker/>
+          <div class="pair">
+            <label>纬度（北正南负）<input id="item-lat" type="number" min="-90" max="90" step="any" required/></label>
+            <label>经度（东正西负）<input id="item-lng" type="number" min="-180" max="180" step="any" required/></label>
+          </div>
+        </fieldset>
+        <label><span id="caption-label">阅读感想</span><textarea id="item-caption" rows="3" maxlength="1800"></textarea></label>
+        <div class="inline-actions item-photo">
+          <img id="item-image" alt="配图预览" hidden/>
+          <button id="item-choose" type="button">上传封面</button>
+          <button id="item-clear" type="button">移除图片</button>
+          <input type="file" accept="image/jpeg,image/png,image/webp" id="item-file" hidden/>
+        </div>
+        <div id="reference-picker"><label>关联公开文章<input id="item-query" type="search" placeholder="按标题或文件名筛选，可多选"/></label>
+        <div id="item-refs"></div></div>
+        <p role="alert" id="item-error"></p>
+        <div class="inline-actions item-buttons">
+          <button type="button" class="secondary" id="personal-cancel">取消</button>
+          <button class="primary" id="personal-save">保存</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="caption" aria-labelledby="caption-heading">
       <form method="dialog">
         <h2 id="caption-heading">作品信息</h2>

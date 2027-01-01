@@ -1,7 +1,7 @@
 import { url, type Profile } from '../site';
 import type { Shelf } from './library';
 import { trash } from './recovery';
-import { isArtwork, isEntry, notePath, type Change } from './repository';
+import { collectionsPath, isArtwork, isEntry, notePath, type Change } from './repository';
 
 export type Role='background'|'feature';
 export type Upload={id:string; data:string};
@@ -137,6 +137,8 @@ export async function checkUsage(shelf:Shelf,id:string){
   if(!isArtwork('public/'+id))throw Error('不是可删除的图库文件。');
   if(!shelf.private&&currentProfile.background==='custom'&&currentProfile.custom.split('?')[0]===id)
     throw Error('首页正在使用这张背景，请先换一张或恢复灯塔并保存。');
+  if(!shelf.private&&(await shelf.source.read(collectionsPath)).includes(id))
+    throw Error('个人书架或旅行足迹正在使用这张图片，请先更换或移除图片。');
   for(const item of await trash(shelf)){
     if((await shelf.source.at(notePath(item.key),item.revision)).includes(id))
       throw Error('回收站中的《'+item.title+'》仍在使用这张图片，请先恢复文章或清除记录。');

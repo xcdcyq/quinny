@@ -1,0 +1,157 @@
+---
+import Shell from '../layouts/Shell.astro';
+import Icon from '../components/Icon.astro';
+import TravelMap from '../components/TravelMap.astro';
+import {personal, readingLinks} from '../lib/personal';
+import {url} from '../site';
+import '../styles/personal.css';
+const links=await readingLinks();
+const {places}=personal;
+const years=[...new Set(places.map(p=>p.when.slice(0,4)))].sort().reverse();
+const coordinate=(v:number,positive:string,negative:string)=>Math.abs(v)+'° '+(v>=0?positive:negative);
+---
+<Shell title="旅行足迹" section="travel" description="从一张海岸线地图打开沿途的游记、摄影和读书笔记。">
+  <div class="wrap collection travel">
+    <header class="collection-title">
+      <h1>旅行足迹 <em lang="en">Footprints</em></h1>
+      <p id="visit-count" aria-live="polite">{places.length} 个地点</p>
+    </header>
+    <div class="collection-bar" role="group" aria-label="按年份浏览">
+      {['',...years].map(year=><button type="button" data-visit-year={year} aria-pressed={!year}>{year||'全部年份'}</button>)}
+      <button type="button" id="add-stop" aria-pressed="false">＋ 添加地点</button>
+    </div>
+    <section id="mark-place" hidden>
+      <p role="status" id="mark-label">在地图上点选位置，或用方向键移动地图后按回车。站主登录后可调整坐标、关联博客。</p>
+      <a class="link" id="continue-place" href={url('admin/#new-place')}>在书房填写经纬度 ↗</a>
+    </section>
+    <div id="journey">
+      <TravelMap/>
+      <div class="postcards" aria-live="polite">
+        {!places.length&&<p>暂时没有公开的足迹。</p>}
+        {places.map(place=><article id={'place-'+place.id} data-place={place.id} data-title={place.title} data-year={place.when.slice(0,4)} data-lat={place.lat} data-lng={place.lng}>
+          {place.image&&<img src={url(place.image)} alt={place.title} loading="lazy"/>}
+          <div class="place-top"><span>{place.credit}</span><time>{place.when}</time></div>
+          <h2>{place.title}</h2>
+          <p class="coordinates">{coordinate(place.lat,'N','S')}　 {coordinate(place.lng,'E','W')}</p>
+          {place.caption&&<p class="description">{place.caption}</p>}
+          <div class="linked-notes">
+            {links(place).map(n=><a href={n.href}><span>{n.title}</span> <Icon name="right" size={16}/></a>)}
+          </div>
+        </article>)}
+      </div>
+    </div>
+    <div class="travel-list">
+      {years.map(year=><section data-year-row={year}>
+        <h2>{year}</h2>
+        <div>{places.filter(p=>p.when.startsWith(year)).map(place=>
+          <a href={'#place-'+place.id} data-stop={place.id}>{place.title}</a>)}</div>
+      </section>)}
+    </div>
+    <noscript><style>.travel .atlas,.travel .collection-bar {display:none!important} #journey {display:block!important}</style></noscript>
+  </div>
+</Shell>
+<script>
+  import { atlas } from '../lib/atlas';
+  const journey=document.getElementById('journey');
+  if(journey){
+    const places=[...journey.querySelectorAll<HTMLElement>('[data-place]')].map(el=>({
+      id:el.dataset.place!,title:el.dataset.title!,lat:Number(el.dataset.lat),lng:Number(el.dataset.lng),year:el.dataset.year!,el
+    }));
+    const filters=document.querySelectorAll<HTMLButtonElement>('[data-visit-year]');
+    const stops=document.querySelectorAll<HTMLAnchorElement>('[data-stop]');
+    let year='',selected='',ready=false;
+    const add=document.querySelector<HTMLButtonElement>('#add-stop')!;
+    const info=document.getElementById('mark-place')!;
+    const label=document.getElementById('mark-label')!;
+    const next=document.querySelector<HTMLAnchorElement>('#continue-place')!;
+    const intro=label.textContent,base=next.href;
+    const map=atlas(journey.querySelector<HTMLElement>('[data-atlas]')!,id=>select(id,false),(lat,lng)=>{
+      const pair=[lat.toFixed(6),lng.toFixed(6)];
+      label.textContent='纬度 '+pair[0]+'　经度 '+pair[1]+'　可再次点选调整';
+      next.href=base+'='+pair.join(',');
+      next.textContent='进入书房关联博客 ↗';
+      map.display([{lat,lng,id:'draft',title:'新地点'}],'draft');
+    });
+    function marking(enabled:boolean){
+      info.hidden=!enabled;
+      add.setAttribute('aria-pressed',String(enabled));
+      add.textContent=enabled?'取消添加':'＋ 添加地点';
+      label.textContent=intro;next.href=base;next.textContent='在书房填写经纬度 ↗';
+      map.mark(enabled);
+      map.display(enabled?[]:places.filter(p=>!year||p.year===year),selected);
+    }
+    add.onclick=()=>marking(info.hidden);
+    function select(id:string,centre=true){
+      const current=places.find(p=>p.id===id);
+      if(!current)return;
+      if(!info.hidden)marking(false);
+      selected=id;
+      for(const p of places)p.el.hidden=p!==current;
+      for(const b of stops){
+        if(b.dataset.stop===id)b.setAttribute('aria-current','location');else b.removeAttribute('aria-current');
+      }
+      if(centre)map.focus(current);else map.select(id);
+      if(!ready)return;
+      const link=new URL(location.href);
+      link.hash='place-'+id;
+      if(year)link.searchParams.set('year',year);else link.searchParams.delete('year');
+      history.replaceState(null,'',link);
+    }
+    function filter(value:string,id?:string){
+      const visible=places.filter(p=>!value||p.year===value);
+      if(!visible.length)return;
+      year=value;
+      for(const b of filters)b.setAttribute('aria-pressed',String(b.dataset.visitYear===year));
+      for(const row of document.querySelectorAll<HTMLElement>('[data-year-row]'))row.hidden=!!year&&row.dataset.yearRow!==year;
+      document.getElementById('visit-count')!.textContent=(year?year+' 年 · ':'')+visible.length+' 个地点';
+      const first=visible.find(p=>p.id===id)??visible[0];
+      map.display(visible,first.id);
+      select(first.id);
+    }
+    for(const b of filters)b.onclick=()=>filter(b.dataset.visitYear!,selected);
+    for(const b of stops)b.onclick=e=>{
+      if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
+      e.preventDefault();select(b.dataset.stop!);
+      if(journey.getBoundingClientRect().top<0)journey.scrollIntoView({block:'start'});
+    };
+    const initial=location.hash.slice('#place-'.length);
+    const y=new URLSearchParams(location.search).get('year')||'';
+    filter(places.some(p=>p.year===y)?y:'',initial);
+    ready=true;
+    window.addEventListener('hashchange',()=>{
+      if(location.hash.startsWith('#place-'))filter('',location.hash.slice(7));
+    });
+  }
+</script>
+<style>
+  #add-stop { margin-left:auto; color:var(--green); font-size:14px }
+  #mark-place { padding:12px 0; display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; justify-content:space-between; font:14px/1.8 var(--sans) }
+  #mark-place a { color:var(--green); text-decoration:underline; text-underline-offset:4px }
+  #journey { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(0,1fr); gap:clamp(24px,3vw,44px); padding:28px 0 34px; align-items:start }
+  #journey :global(.atlas) { height:clamp(414px,37vw,510px) }
+  .postcards article { scroll-margin:clamp(250px,45vh,465px) }
+  .postcards img { width:100%; max-height:240px; object-fit:contain; object-position:left center; margin-bottom:20px }
+  .place-top { color:var(--muted); font:13px/1.7 var(--sans); display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px }
+  .postcards h2 { font-size:30px; letter-spacing:.08em; line-height:1.4; margin:10px 0 4px }
+  .coordinates { font:italic 17px/1.6 var(--latin); color:var(--green); letter-spacing:.06em }
+  .description { font-size:15px; color:var(--text); line-height:2; margin:12px 0 16px; white-space:pre-line }
+  .linked-notes a { color:var(--green); font-weight:600; display:flex }
+  .travel-list section { display:grid; grid-template-columns:116px minmax(0,1fr); align-items:baseline; gap:12px; padding:19px 0; border-top:1px solid var(--rule) }
+  .travel-list h2 { font:500 30px/1.2 var(--latin); color:var(--green) }
+  .travel-list section div { display:flex; flex-wrap:wrap; gap:8px 26px }
+  .travel-list a { line-height:2; padding:3px 0 }
+  .travel-list [aria-current] { color:var(--red); text-decoration:underline; text-underline-offset:7px }
+  @media(max-width:900px) { #journey { grid-template-columns:minmax(0,1.55fr) minmax(0,1fr) } }
+  @media(max-width:740px){
+    #journey { grid-template-columns:minmax(0,1fr); gap:20px; padding:18px 0 24px }
+    #journey :global(.atlas) { height:clamp(310px,80vw,390px) }
+    .postcards img { float:right; width:39%; margin:0 0 10px 18px; max-height:170px; object-position:right top }
+    .postcards h2 { font-size:25px }
+    .linked-notes { clear:both }
+    .travel-list section { grid-template-columns:70px minmax(0,1fr); padding:14px 0 }
+    .travel-list h2 { font-size:25px }
+    .travel-list section div { gap:8px 20px }
+    .collection-bar span { display:none }
+    .place-top { gap:2px 8px }
+  }
+</style>

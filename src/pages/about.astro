@@ -19,6 +19,8 @@ import Icon from '../components/Icon.astro';
       <h2>书房之外</h2>
       <p>科研之外，我喜欢{site.hobbies}。</p>
       <div>
+        <a href={url('bookshelf/')} class="link">个人书架 <Icon name="right" size={16}/></a>
+        <a href={url('travel/')} class="link">旅行足迹 <Icon name="right" size={16}/></a>
         <a href={url('literature/')} class="link">文学 <Icon name="right" size={16}/></a>
         <a href={url('photography/')} class="link">摄影 <Icon name="right" size={16}/></a>
       </div>

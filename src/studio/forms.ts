@@ -253,11 +253,12 @@ let metadata:Metadata={};
 let originalKey='';
 let savedImages=new Map<string,string>();
 const pendingImages = new Map<string,string>();
-const categories:Record<string,string>={study:'学习笔记',reading:'读书笔记',journal:'文献学习日志',research:'论文'};
+const categories:Record<string,string>={study:'学习笔记',reading:'读书笔记',travel:'旅行札记',journal:'文献学习日志',research:'论文'};
 export function editorKind(collection:string,category:unknown){
   if(collection==='research' && category===categories.journal)return 'journal';
   if(collection==='blog'){
     if(category===categories.reading)return 'reading';
+    if(category===categories.travel)return 'travel';
     if(category===categories.study)return 'study';
   }
   return collection;
@@ -309,7 +310,7 @@ const draftFields=['title','day','description','kind','visibility','slug','body'
 export function captureEditor(){
   const fields=Object.fromEntries(draftFields.map(key=>[key,input(key).value]));
   const inline=[...pendingImages].filter(([path])=>fields.body.includes(path));
-  return {fields,metadata,inline,feature:fields.picture===nextFeature?.id?nextFeature:undefined,
+  return {fields,metadata,inline,personal:input('article-personal').value,feature:fields.picture===nextFeature?.id?nextFeature:undefined,
     sample:input('sample').checked,pinned:input('pinned').checked,pdf:input('pdf-file').files?.[0]};
 }
 export function applyDraft(snapshot:ReturnType<typeof captureEditor>){
@@ -365,7 +366,7 @@ export function fillEditor(key:string,raw:string,kind='blog',images=new Map<stri
   renderPreview();
 }
 export function switchKind(){
-  el('pin-line').hidden=input('pinned').disabled=!['blog','study','reading'].includes(value('kind'));
+  el('pin-line').hidden=input('pinned').disabled=!['blog','study','reading','travel'].includes(value('kind'));
   const paper=value('kind')==='research';
   const fields=el<HTMLFieldSetElement>('paper-info');
   fields.hidden=fields.disabled=!paper;
@@ -416,7 +417,7 @@ export async function paperAttachment():Promise<Change|undefined>{
   return {path:'public/media/paper-'+crypto.randomUUID()+'.pdf',binary:true,value:encoded};
 }
 export function serialize(validate=true,attachment?:Change) {
-  const collection=['study','reading'].includes(value('kind'))?'blog':value('kind')==='journal'?'research':value('kind');
+  const collection=['study','reading','travel'].includes(value('kind'))?'blog':value('kind')==='journal'?'research':value('kind');
   const key=originalKey||collection+'/'+value('slug');
   if(validate&&!originalKey&&!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value('slug')))throw Error('请用小写英文、数字和短横线填写永久链接名。');
   const header:Metadata={...metadata,title:value('title'),description:value('description'),date:value('day')};

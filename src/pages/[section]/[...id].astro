@@ -6,6 +6,7 @@ import 'katex/dist/katex.min.css';
 import '../../styles/prose.css';
 import Shell from '../../layouts/Shell.astro';
 import Icon from '../../components/Icon.astro';
+import {personal} from '../../lib/personal';
 import { url } from '../../site';
 import {date, href, notes, type Note} from '../../lib/content';
 import PdfReader from '../../components/PdfReader.astro';
@@ -26,6 +27,9 @@ const { title, category, description, tags, sample, image } = item.data;
 const { Content, headings } = await render(item);
 const toc = headings.filter(heading => heading.depth>=2&&heading.depth<=4);
 const section = item.collection;
+const key=item.collection+'/'+item.id;
+const books=sample?[]:personal.books.filter(b=>b.refs.includes(key));
+const stops=sample?[]:personal.places.filter(p=>p.refs.includes(key));
 const paper = item.collection === 'research' && category !== '文献学习日志' ? item.data : null;
 const label = ['文献学习日志','读书笔记'].includes(category)?category:section === 'research' ? '科研' : '博客';
 ---
@@ -42,6 +46,10 @@ const label = ['文献学习日志','读书笔记'].includes(category)?category:
           <span class="category">{category}</span>
           {sample && <span class="sample">{paper?'演示排版 · 非真实论文':'示例文章'}</span>}
         </div>
+        {(books.length>0||stops.length>0)&&<nav class="destinations" aria-label="关联书目与旅行地点">
+          {books.map(b=><a href={url('bookshelf/#book-'+b.id)}>书架 · {b.title} ↗</a>)}
+          {stops.map(p=><a href={url('travel/#place-'+p.id)}>足迹 · {p.title} ↗</a>)}
+        </nav>}
         <button id="resume-article" class="link" type="button" hidden></button>
         {paper && <section class="abstract">
           {paper.authors && <p>{paper.authors}</p>}

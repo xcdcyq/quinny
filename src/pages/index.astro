@@ -46,6 +46,10 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
     <aside>
       {groups.length>0 && <section class="directory">
         <div class="heading"><h2>分类索引</h2><span class="english" lang="en">Index</span></div>
+        <nav class="personal-links" aria-label="个人空间">
+          <a href={url('bookshelf/')}>个人书架 <Icon name="right" size={16}/></a>
+          <a href={url('travel/')}>旅行足迹 <Icon name="right" size={16}/></a>
+        </nav>
         {groups.map(group=><a href={url(group.path)}>{group.name}<span></span><small>{String(group.count).padStart(2,'0')}</small></a>)}
       </section>}
       {selected.length>0 && <section>
@@ -98,7 +102,8 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
   .columns :global(.copy p) { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; text-wrap:pretty }
   .directory { margin-bottom:38px; overflow-wrap:anywhere }
   .directory a { display:flex; align-items:baseline; padding:6px 0; font-size:15px; gap:12px }
-  .directory a:first-of-type { border-top:1px solid var(--rule); padding-top:16px }
+  .personal-links { display:flex; gap:4px 24px; flex-wrap:wrap; color:var(--green); border-block:1px solid var(--rule); padding:8px 0; margin-bottom:8px }
+  .personal-links a { align-items:center; font-weight:600; gap:6px; white-space:nowrap }
   .directory a span { flex:1; border-bottom:1px dotted var(--rule) }
   .directory small { font:italic 19px/1 var(--latin); color:var(--green) }
   .focus:first-child { margin-top:0 }

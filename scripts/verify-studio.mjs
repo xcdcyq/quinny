@@ -9,6 +9,7 @@ const mockEntry=category=>'---\ntitle: 模拟文章\ncategory: '+category+'\ndat
 const contents={
   'src/content/blog/water-wave-mechanics.md':await readFile('src/content/blog/water-wave-mechanics.md','utf8'),
   'src/profile.json':await readFile('src/profile.json','utf8'),
+  'src/personal.json':await readFile('src/personal.json','utf8'),
   'src/content/blog/tide-line.md':mockEntry('随笔'),
   'src/content/blog/arrival.md':mockEntry('学习笔记'),
 };
@@ -111,6 +112,8 @@ try {
       await page.evaluate(()=>document.fonts.ready);
       const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
       assert(overflow<=1,id+' overflow at '+width);
+      const dialog=page.locator('#personal-dialog[open]');
+      if(await dialog.count())assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1),id+' dialog overflow at '+width);
     }
     results.push(id);
   }
@@ -381,6 +384,120 @@ try {
   await page.selectOption('#art-scope','feature');
   await remove(featured.slice(7));
   assert.equal(writes.at(-1)[0].sha,null);
+  const personalData=()=>JSON.parse(blobs.get(writes.at(-1).find(f=>f.path==='src/personal.json').sha).content);
+  const confirmItem=async()=>{
+    await page.click('#personal-save');
+    await page.click('#accept');
+    await page.waitForSelector('#personal-dialog',{state:'hidden'});
+  };
+  await page.click('#personal-tab');
+  await screen('personal library');
+  await page.click('#personal-add');
+  await page.fill('#item-name','测试书籍');
+  await page.fill('#item-credit','测试作者');
+  await page.fill('#item-genre','散文');
+  await page.click('[data-pattern="2"]');
+  await page.click('[data-color="#576541"]');
+  assert.equal(await page.inputValue('#item-color'),'#576541');
+  assert.equal(await page.textContent('[data-pattern="2"] .jacket-title'),'测试书籍');
+  await page.fill('#item-query','water-wave');
+  await page.check('#item-refs input[value="blog/water-wave-mechanics"]');
+  await page.setInputFiles('#item-file','src/assets/lake.png');
+  await page.waitForSelector('#item-image');
+  await screen('jacket editor');
+  await confirmItem();
+  const book=personalData().books[0];
+  assert.equal(book.pattern,2);assert.equal(book.color,'#576541');
+  assert.deepEqual(book.refs,['blog/water-wave-mechanics']);
+  assert(writes.at(-1).some(f=>f.path==='public/'+book.image));
+  await page.locator('#personal-list article').first().getByText('编辑').click();
+  assert.equal(await page.inputValue('#item-color'),'#576541');
+  await page.click('#item-clear');
+  await page.selectOption('#item-state','读过');
+  await confirmItem();
+  assert.equal(personalData().books[0].status,'读过');
+  assert(!personalData().books[0].image);
+  await page.locator('#personal-list article').first().getByText('删除').click();
+  await page.click('#accept');
+  await page.getByText('测试书籍',{exact:true}).first().waitFor({state:'hidden'});
+  assert(!personalData().books.some(i=>i.title==='测试书籍'));
+  await page.click('[data-collection="places"]');
+  await page.click('#personal-add');
+  await page.fill('#item-name','地图添加');
+  await page.fill('#item-when','2026 夏');
+  await page.click('#place-fields .map-surface',{position:{x:160,y:120}});
+  assert(await page.inputValue('#item-lat'));
+  await page.check('#item-refs input[value="blog/tide-line"]');
+  await screen('place picker');
+  await confirmItem();
+  assert.deepEqual(personalData().places[0].refs,['blog/tide-line']);
+  await page.click('#writing');
+  async function createPost(kind,slug){
+    await page.click('#create');
+    await page.selectOption('#kind',kind);
+    await page.fill('#title',slug);
+    await page.fill('#description','测试');
+    await page.fill('#body','测试内容');
+    await page.fill('#slug',slug);
+  }
+  await createPost('reading','new-reading');
+  await page.selectOption('#select-books','water-wave-mechanics');
+  await page.click('#add-books');
+  await page.fill('#item-name','临时书名');
+  await page.fill('#item-genre','文学');
+  await page.click('#personal-save');
+  await save('editor');
+  assert.equal(personalData().books.filter(i=>i.refs.includes('blog/new-reading')).length,2);
+  await createPost('travel','new-trip');
+  await page.selectOption('#select-places','wuyi');
+  await page.click('#add-places');
+  await page.fill('#item-name','测试地点');
+  await page.fill('#item-lat','91');
+  await page.fill('#item-lng','-123.121234');
+  await page.click('#personal-save');
+  assert(await page.isVisible('#personal-dialog'));
+  await page.fill('#item-lat','49.2827');
+  await page.click('#personal-save');
+  await page.selectOption('#visibility','private');
+  assert(await page.isHidden('#article-links'));
+  await page.selectOption('#visibility','public');
+  await page.click('#back');
+  await page.click('#accept');
+  await page.click('[data-shelf=drafts]');
+  await page.locator('#recovery-rows article').filter({hasText:'new-trip'}).getByText('继续写作').click();
+  await page.waitForSelector('#editor');
+  assert.equal(await page.locator('#attached-places>div').count(),2);
+  await screen('article connections');
+  await save('editor');
+  const trip=personalData().places.filter(i=>i.refs.includes('blog/new-trip'));
+  assert.equal(trip.length,2);
+  assert.equal(trip[0].lng,-123.121234);
+  assert.equal(trip[0].lat,49.2827);
+  assert(writes.at(-1).some(f=>f.path==='src/content/blog/new-trip.md'));
+  await page.click('[data-key="blog/new-trip"]');
+  assert.equal(await page.locator('#attached-places>div').count(),2);
+  await page.click('#attached-places button[aria-label="取消关联武夷山"]');
+  await save('editor');
+  assert.equal(personalData().places.filter(i=>i.refs.includes('blog/new-trip')).length,1);
+  await createPost('blog','private-trip');
+  await page.click('#add-places');
+  await page.fill('#item-name','隐私地点');
+  await page.fill('#item-lat','35');
+  await page.fill('#item-lng','128');
+  await page.click('#personal-save');
+  await page.selectOption('#visibility','private');
+  const prePrivate=committed;
+  await page.locator('#editor .save').first().click();
+  await page.click('#accept');
+  await page.waitForSelector('#library');
+  assert.equal(committed,prePrivate);
+  assert(!JSON.stringify(encoded).includes('隐私地点'));
+  await page.goto(base+'admin/?from=map#new-place=27.6556,117.9484');
+  await login();
+  await page.waitForSelector('#personal-dialog');
+  assert.equal(await page.inputValue('#item-lng'),'117.9484');
+  assert.equal(await page.inputValue('#item-lat'),'27.6556');
+  await page.click('#personal-cancel');
   await page.click('#writing');
   const beforeConflict=committed;
   await page.click('#create');

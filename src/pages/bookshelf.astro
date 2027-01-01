@@ -1,0 +1,123 @@
+---
+import Shell from '../layouts/Shell.astro';
+import BookCover from '../components/BookCover.astro';
+import Icon from '../components/Icon.astro';
+import {personal,readingLinks} from '../lib/personal';
+import {url} from '../site';
+import '../styles/personal.css';
+const links=await readingLinks();
+const books=personal.books.map(b=>({...b,notes:links(b)}));
+const statuses=[...new Set(books.map(b=>b.status))];
+const total=new Set(books.flatMap(b=>b.notes.map(n=>n.href))).size;
+---
+<Shell title="个人书架" section="bookshelf" description="从书名出发，翻看阅读中的想法、疑问和笔记。">
+  <div class="wrap collection bookshelf">
+    <header class="collection-title">
+      <h1>个人书架 <em lang="en">Bookshelf</em></h1>
+      <p>{books.length} 本书 <i></i> {total} 篇读书笔记</p>
+    </header>
+    <div class="collection-bar" role="group" aria-label="筛选书籍">
+      {['',...statuses].map(state=><button type="button" data-state={state} aria-pressed={!state}>{state||'全部'}</button>)}
+      <label class="catalog-search"><Icon name="search" size={17}/><input type="search" id="find-book" placeholder="书名、作者或类别" aria-label="搜索书架"/></label>
+    </div>
+    <div class="book-row">
+      {books.map((book,index)=><a href={'#book-'+book.id} class="book" data-book-id={book.id} data-status={book.status}
+        data-search-text={[book.title,book.credit,book.genre].join(' ')} aria-label={book.title+' · '+book.status}>
+        <BookCover book={book} index={index}/>
+        <span class="spine-label"><span>{book.status}</span><span>{book.notes.length} 篇笔记</span></span>
+      </a>)}
+    </div>
+    <p id="no-books" hidden={books.length>0} role="status">书架里还没有匹配的书。</p>
+    <div class="reading-log" aria-live="polite">
+      {books.map(book=><section class="book-info" id={'book-'+book.id}>
+        <div>
+          <p class="book-type">{book.genre} 　/　 {book.status}</p>
+          <h2>{book.title}</h2>
+          {book.credit&&<p class="author-name">{book.credit}</p>}
+          {book.caption&&<p class="book-comment">{book.caption}</p>}
+        </div>
+        <div class="linked-notes">
+          <h3>阅读笔记 <em lang="en">Notes</em></h3>
+          {book.notes.map(n=><a href={n.href}><time datetime={n.date}>{n.date.replaceAll('-','.')}</time><span>{n.title}</span><Icon name="right" size={16}/></a>)}
+          {!book.notes.length&&<p>还没有公开的读书笔记。</p>}
+        </div>
+      </section>)}
+    </div>
+    <a class="link all-notes" href={url('blog/?category=读书笔记')}>按时间浏览读书笔记 <Icon name="right" size={17}/></a>
+  </div>
+</Shell>
+<script>
+  const cards=[...document.querySelectorAll<HTMLAnchorElement>('.book-row .book')];
+  const filters=document.querySelectorAll<HTMLButtonElement>('.collection-bar [data-state]');
+  const search=document.querySelector<HTMLInputElement>('#find-book')!;
+  const empty=document.getElementById('no-books')!;
+  let status='';
+  function show(id?:string){
+    const term=search.value.trim().toLowerCase();
+    for(const b of filters)b.setAttribute('aria-pressed',String(b.dataset.state===status));
+    for(const c of cards)c.hidden=!!status&&c.dataset.status!==status||!c.dataset.searchText!.toLowerCase().includes(term);
+    const current=cards.find(c=>!c.hidden&&c.dataset.bookId===id)??cards.find(c=>!c.hidden);
+    for(const c of cards){
+      if(current===c)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current');
+      document.getElementById('book-'+c.dataset.bookId)!.hidden=c!==current;
+    }
+    empty.hidden=!!current;
+    return current;
+  }
+  function update(id?:string){
+    const selected=show(id);
+    const target=new URL(location.href);
+    target.hash=selected?.hash??'';
+    history.replaceState(null,'',target);
+  }
+  for(const c of cards)c.onclick=e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();
+    update(c.dataset.bookId);
+    const detail=document.getElementById('book-'+c.dataset.bookId)!;
+    if(detail.getBoundingClientRect().top>innerHeight*.68)detail.scrollIntoView({block:'start'});
+  };
+  for(const b of filters)b.onclick=()=>{status=b.dataset.state!;update()};
+  search.oninput=()=>update();
+  function openLink(){
+    status='';search.value='';
+    show(cards.find(c=>c.hash===location.hash)?.dataset.bookId);
+  }
+  window.addEventListener('hashchange',openLink);
+  openLink();
+</script>
+<style>
+  .book-row { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:30px clamp(24px,3vw,48px); padding:34px 4px 0 0 }
+  .book { position:relative; display:block; min-width:0 }
+  .spine-label { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; font:13px/1.8 var(--sans); color:var(--muted); padding:16px 0 }
+  .book[aria-current] .spine-label,.book:hover .spine-label { color:var(--green) }
+  .book[aria-current]::after { content:''; position:absolute; bottom:-1px; width:100%; height:2px; background:var(--red); left:0 }
+  .book[aria-current] .spine-label span:first-child::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; vertical-align:.15em; margin-right:6px; background:var(--red) }
+  .catalog-search { display:flex; align-items:center; gap:9px; color:var(--muted); margin-left:auto }
+  .catalog-search input { min-width:0; width:170px; font-size:15px; color:var(--ink); padding:5px 0 }
+  .reading-log { border-top:1px solid var(--rule) }
+  .book-info { padding:36px 0 26px; display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:7%; scroll-margin:26px; overflow-wrap:anywhere }
+  .book-info h2 { font:600 clamp(24px,2.5vw,32px)/1.35 var(--latin),var(--serif); margin:12px 0; text-wrap:pretty }
+  .book-type { color:var(--green); font:14px var(--sans) }
+  .author-name { font:19px/1.6 var(--latin),var(--serif); color:var(--muted) }
+  .book-comment,#no-books { margin-top:18px; white-space:pre-wrap; color:var(--text) }
+  .all-notes { margin-top:22px }
+  @media(prefers-reduced-motion:no-preference){
+    .book :global(.volume-cover) { transition:transform .18s ease }
+    .book:is(:hover,:focus-visible) :global(.volume-cover) { transform:translateY(-4px) }
+  }
+  @media(max-width:860px){
+    .book-row { grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 24px }
+    .book-info { grid-template-columns:1fr; gap:24px }
+  }
+  @media(max-width:660px){
+    .book-row { grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 18px; padding-top:22px }
+    .spine-label { font-size:12px; padding:10px 0 }
+    .catalog-search { margin:0; width:100% }
+    .catalog-search input { flex:1 }
+    .book-info { padding-top:24px }
+  }
+  @media(max-width:440px){
+    .book-row { grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 24px }
+  }
+</style>

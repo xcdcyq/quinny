@@ -1,3 +1,5 @@
+.destinations { display:flex; gap:6px 20px; flex-wrap:wrap; margin-top:14px; font:14px/1.7 var(--sans); color:var(--green); overflow-wrap:anywhere }
+.destinations a:hover { text-decoration:underline; text-underline-offset:4px }
 .prose { font-size:18px; line-height:2.06; overflow-wrap:anywhere; color:var(--text); letter-spacing:.022em; line-break:strict }
 .prose p { margin:0 0 1.36em; text-align:justify }
 .prose h2,.prose h3 { color:var(--ink); margin:1.9em 0 .9em }

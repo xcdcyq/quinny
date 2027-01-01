@@ -44,6 +44,7 @@ function renderResults(){
   const matches=[];
   for(const item of index){
     if(group&&item.group!==group)continue;
+    if(!group&&!terms.length&&['travel','bookshelf'].includes(item.group))continue;
     const title=item.title.toLowerCase(),body=item.content.toLowerCase();
     const meta=[item.category,...item.tags,item.date].join(' ').toLowerCase();
     let score=0;
@@ -60,7 +61,7 @@ function renderResults(){
   results.replaceChildren();
   results.scrollTop=0;active=-1;
   const status=document.createElement('p');
-  status.textContent=!matches.length?'没有找到相关内容，试试其他词或栏目。':terms.length?'找到 '+matches.length+' 条结果':'最近发布';
+  status.textContent=!matches.length?'没有找到相关内容，试试其他词或栏目。':terms.length?'找到 '+matches.length+' 条结果':group==='bookshelf'?'书架选阅':group==='travel'?'旅行地点':'最近发布';
   results.append(status);
   for(const {item} of terms.length?matches:matches.slice(0,5)){
     const link=document.createElement('a');
@@ -83,6 +84,7 @@ function renderResults(){
       highlight(excerpt,(tags.length?'#'+tags.join(' #')+'　':'')+snippet,terms);
       link.append(excerpt);
     }
+    link.onclick=()=>dialog.close();
     results.append(link);
   }
 }

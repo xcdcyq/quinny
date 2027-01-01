@@ -13,10 +13,11 @@ if (!Number.isInteger(port) || port<1024 || port>65535 || dirname(sandbox)!==joi
 const origin='http://127.0.0.1:'+port;
 const content='src/content/';
 const profile='src/profile.json';
+const personal='src/personal.json';
 const isEntry=path=>/^src\/content\/(blog|research|literature)\/(?!.*(?:_drafts|private|drafts)\/)[\p{L}\d_-]+(?:\/[\p{L}\d_-]+)*\.md$/u.test(path);
 const isTrash=path=>/^\.quinny\/trash\/[a-f0-9-]{36}\.json$/.test(path);
 const historyDir=path=>join(sandbox,'.quinny/history',createHash('sha256').update(path).digest('hex'));
-const isArt=path=>/^public\/media\/(?:cover|(?:background|feature|photo)-[a-f0-9-]{36})\.webp$/.test(path);
+const isArt=path=>/^public\/media\/(?:cover|(?:background|feature|photo|collection)-[a-f0-9-]{36})\.webp$/.test(path);
 const isPhoto=path=>isArt(path)||/^public\/media\/(avatar|cover|inline-[a-f0-9-]{36})\.webp$/.test(path);
 const isPdf=path=>/^public\/media\/paper-[a-f0-9-]{36}\.pdf$/.test(path);
 let revision=randomUUID();
@@ -33,10 +34,12 @@ async function signIn(){
 
 async function prepare(){
   await mkdir(sandbox,{recursive:true});
+  const hasPersonal=await stat(join(sandbox,personal)).then(()=>true,()=>false);
   const saved=await stat(join(sandbox,profile)).then(()=>true,()=>false);
   for (const name of ['src','public','astro.config.mjs','tsconfig.json','package.json']) {
     await cp(join(project,name),join(sandbox,name),{recursive:true, filter:path=>{
       const file=path.slice(project.length).split(sep).join('/');
+      if (file===personal&&hasPersonal) return false;
       if (saved && (file===profile || file==='src/content' || file==='public/media')) return false;
       return !/(^|\/)(_?drafts|private)(\/|$)|\.draft\.|\.local\./.test(file);
     }});
@@ -92,8 +95,8 @@ async function save(changes){
         await unlink(dest);
         continue;
       }
-      if(typeof path!=='string' || typeof value!=='string' || (binary?!isPhoto(path)&&!isPdf(path):path!==profile&&!isEntry(path)&&!isTrash(path))) throw Error('Invalid path');
-      if(path===profile) JSON.parse(value);
+      if(typeof path!=='string' || typeof value!=='string' || (binary?!isPhoto(path)&&!isPdf(path):path!==profile&&path!==personal&&!isEntry(path)&&!isTrash(path))) throw Error('Invalid path');
+      if(path===profile||path===personal) JSON.parse(value);
       const dest=resolve(sandbox,path);
       if(!dest.startsWith(sandbox+sep)||previous.has(dest)) throw Error('Invalid target');
       const bytes=Buffer.from(value,binary?'base64':'utf8');
@@ -159,7 +162,7 @@ createServer(async (req,res)=>{
       if(data.action==='version' && isEntry(data.path)&&/^[a-f0-9-]{36}$/.test(data.id)){
         return send(200,await readFile(join(historyDir(data.path),data.id+'.json')));
       }
-      if(data.action==='read' && (data.path===profile||isEntry(data.path)||isTrash(data.path))) {
+      if(data.action==='read' && (data.path===profile||data.path===personal||isEntry(data.path)||isTrash(data.path))) {
         const text=await readFile(join(sandbox,data.path),'utf8');
         return send(200,JSON.stringify({text}));
       }
