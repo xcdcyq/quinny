@@ -1,3 +1,4 @@
+import {disclosure} from './privacy';
 import { bindPersonal } from './personal';
 import { caption, gallery } from './photos';
 import { url, type Photo, type Profile } from '../site';
@@ -51,10 +52,18 @@ async function pending(label:string,task:()=>Promise<void>){
   catch(e){failure(e)}
   finally {busy=false;el('desk').inert=false;button('sign').disabled=false;button('logout').disabled=false}
 }
-async function ask(title:string,copy:string,ok:string){
+async function ask(title:string,copy:string,ok:string,details:string[]=[]){
   const dialog=el<HTMLDialogElement>('confirm');
   if(dialog.open)return false;
   text('confirm-title',title);text('confirm-copy',copy);text('accept',ok);
+  const review=el('privacy-review');
+  review.hidden=!details.length;
+  review.replaceChildren(...details.map(line=>{
+    const li=document.createElement('li');
+    li.textContent=line;
+    if(line.startsWith('注意'))li.className='attention';
+    return li;
+  }));
   dialog.toggleAttribute('data-danger',ok==='确认删除');
   dialog.returnValue='';
   dialog.showModal();
@@ -70,11 +79,11 @@ async function discard(){
   }
   return ask('放弃未保存的修改？','离开后，本次没有保存的修改将丢失。','放弃修改');
 }
-const confirmSave=(label:string)=>ask(
+const confirmSave=(label:string,details:string[]=[])=>ask(
   localhost?'保存到本地预览？':'确认公开发布？',
   localhost?label+'只会写入这台电脑的预览副本，线上网站保持原样。':
     label+'将提交到公开的 '+repo+' 仓库，并自动更新网站。文字和图片会留在 Git 历史中，请确认可以公开。',
-  localhost?'保存到本地':'确认发布'
+  localhost?'保存到本地':'确认发布',details
 );
 function changed(){dirty=true;notice()}
 function show(view:'profile'|'library'|'editor'|'art'|'personal'){
@@ -221,6 +230,20 @@ function startEditor(current:Document|null,raw:string,images=new Map<string,stri
   input('visibility').value=current?.shelf.private||(!current&&vault&&input('visibility-filter').value==='private')?'private':'public';
   button('history').hidden=button('remove-entry').hidden=!current;
   localDrafts.begin(current);
+  const target=el<HTMLSelectElement>('note-target');
+  const candidates=documents(published).filter(n=>!n.sample&&!n.key.startsWith('literature/')&&n.key!==current?.key);
+  target.replaceChildren(new Option('选择公开文章…',''),...candidates.map(n=>new Option(n.title,n.key)));
+  button('note-insert').disabled=true;
+  target.onchange=()=>{button('note-insert').disabled=!target.value};
+  button('note-insert').onclick=()=>{
+    const note=candidates.find(n=>n.key===target.value);
+    if(!note)return;
+    const field=el<HTMLTextAreaElement>('body');
+    const label=(field.value.slice(field.selectionStart,field.selectionEnd)||note.title).replaceAll('[','［').replaceAll(']','］');
+    field.setRangeText('['+label+'](/'+note.key+'/)',field.selectionStart,field.selectionEnd,'end');
+    field.focus();field.dispatchEvent(new Event('input',{bubbles:true}));
+    target.value='';button('note-insert').disabled=true;
+  };
   fillEditor(current?.key||'',raw,input('category-filter').value||'blog',images);
   personal.begin(current?.shelf.private?'':current?.key??'');
   visibility();
@@ -470,6 +493,32 @@ function start(){
     editorTimer=window.setTimeout(renderPreview,180);
   };
   button('download').onclick=download;
+  button('export-zip').onclick=async()=>{
+    if(!await ask('备份当前草稿？','ZIP 会保留正文、本地图片、PDF 和已选的书目与地点。外部资源只保留链接。备份不加密，请存放在个人设备中。','下载 ZIP'))return;
+    await pending('正在打包草稿与附件…',async()=>{
+      const {exportDraft}=await import('./backup');
+      await exportDraft(personal.catalog(),editing?.shelf??(input('visibility').value==='private'&&vault?vault:published),published);
+      notice('已生成本地 ZIP 备份。可从文章管理导入，恢复为新草稿。');
+    });
+  };
+  button('import-zip').onclick=()=>input('backup-file').click();
+  input('backup-file').onchange=async()=>{
+    const picker=input('backup-file'),file=picker.files?.[0];
+    picker.value='';
+    if(!file||!await ask('恢复为新草稿？','只导入你信任的 Quinny 备份。原文和已有草稿会保留，重新发布前请核对内容与可见性。','恢复到本机'))return;
+    await pending('正在还原 ZIP 备份…',async()=>{
+      const {importDraft}=await import('./backup');
+      const snapshot=await importDraft(file,personal.catalog(),!!vault);
+      startEditor(null,'');
+      applyDraft(snapshot);
+      personal.begin('',snapshot.personal);
+      visibility();
+      if(Object.hasOwn((snapshot.fields.visibility==='private'?vault!:published).state.files,notePath(serialize(false).key)))input('slug').value='';
+      changed();localDrafts.schedule();
+      if(!await localDrafts.flush())throw Error('已载入编辑器，但本机存储空间不足，请保留原备份。');
+      notice('已恢复为本机新草稿，未发布。若原链接已存在，请填写新的永久链接名。');
+    });
+  };
   form('editor').onsubmit=async e=>{
     e.preventDefault();
     try{
@@ -483,9 +532,10 @@ function start(){
       const feature=featureUpload();
       const links=target.private?undefined:personal.prepare(key);
       const label='《'+title.title+'》'+(images.length?'及 '+images.length+' 张插图':'')+(feature?'和代表图':'')+(attachment?'和 PDF 全文':'')+(links?'及关联的书架或足迹信息':'');
+      const details=disclosure(key,raw,target.private,!!moving,personal.catalog());
       const confirmed=target.private?
-        await ask('保存为仅自己可见？',label+'将存入私有仓库。'+(moving?'随后下架公开版。公开仓库中的历史记录和原有附件仍可访问。':''),'确认保存'):
-        await confirmSave(label+(moving?'及其私有附件将对所有人公开，随后移除私有副本。文章':''));
+        await ask('保存为仅自己可见？',label+'将存入私有仓库。'+(moving?'随后下架公开版。公开仓库中的历史记录和原有附件仍可访问。':''),'确认保存',details):
+        await confirmSave(label+(moving?'及其私有附件将对所有人公开，随后移除私有副本。文章':''),details);
       if(!confirmed)return;
       await pending('正在保存文章…',async()=>{
         await localDrafts.flush();

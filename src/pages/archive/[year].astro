@@ -1,0 +1,147 @@
+---
+import Shell from '../../layouts/Shell.astro';
+import BookCover from '../../components/BookCover.astro';
+import Seal from '../../components/Seal.astro';
+import {url} from '../../site';
+import {photographs} from '../../lib/photography';
+import {collectArchive} from '../../lib/archive-data';
+import {personal} from '../../lib/personal';
+import {reviewYears} from '../../lib/years';
+
+export async function getStaticPaths(){
+  const {records}=await collectArchive();
+  const years=reviewYears(records);
+  return years.map(year=>({params:{year},props:{years,items:records.filter(r=>!r.sample&&r.year===year)}}));
+}
+interface Props {years:string[];items:Awaited<ReturnType<typeof collectArchive>>['records']}
+const {years,items}=Astro.props;
+const year=Astro.params.year!;
+const note=personal.annual?.[year];
+const index=new Set(items.map(item=>item.href));
+const volumes=personal.books.flatMap((book,i)=>{
+  const count=book.refs.filter(key=>index.has(url(key+'/'))).length;
+  return count?[{book,i,count}]:[];
+});
+const places=personal.places.filter(p=>p.when.startsWith(year));
+const photos=[...(await photographs()).filter(photo=>photo.day?.slice(0,4)===year)
+  .map(p=>({src:p.src,label:p.title,href:p.article?.href??url('photography/')})),
+  ...places.filter(p=>p.image).map(p=>({src:url(p.image!),label:p.title,href:url('travel/#place-'+p.id)}))]
+  .filter((p,i,all)=>all.findIndex(x=>x.src===p.src)===i);
+const research=items.filter(r=>r.section==='research');
+const months=Array.from({length:12},(_,i)=>{
+  const month=String(i+1).padStart(2,'0');
+  return {month,rows:items.filter(item=>item.month===month).reverse()};
+});
+const peak=Math.max(1,...months.map(m=>m.rows.length));
+const latest=items.find(i=>i.section==='blog'&&/随笔|旅行|摄影/.test(i.category))??items[0];
+const topics=[...new Set(research.flatMap(i=>i.topics).filter(t=>!['已读','在读','文献阅读','文献学习日志','论文'].includes(t)))];
+const facts=[[items.length,'篇写作','#writing'],[volumes.length,'本有笔记的书','#reading'],[places.length,'处足迹','#places'],[research.length,'篇研究记录','#research'],[photos.length,'张照片','#pictures']] as const;
+---
+<Shell title={year+' · 年度回顾'} section="archive" description={year+' 年留下的阅读、写作、旅行与研究记录。'}>
+  <div class="wrap almanac">
+    <nav class="annual-nav" aria-label="浏览年度回顾">
+      <a href={url('archive/')}>← 岁时录</a>
+      <div>{years.map(y=><a href={url('archive/'+y+'/')} aria-current={y===year?'page':undefined}>{y}</a>)}</div>
+    </nav>
+    <header>
+      <div class="annual-title">
+        <h1>{year}<Seal/></h1>
+        <p>年度回顾 <em lang="en">A Year in Review</em></p>
+      </div>
+      <div class="annual-intro">
+        {note&&note.keywords.length>0&&<p class="annual-tags">{note.keywords.join('　/　')}</p>}
+        {note?.letter?<p class="letter">{note.letter}</p>:latest&&
+          <a class="excerpt" href={latest.href}><time class="date" datetime={latest.day}>{latest.day.replaceAll('-','.')}</time><span>{latest.description}</span><small>《{latest.title}》 ↗</small></a>}
+      </div>
+    </header>
+    <nav class="annual-facts" aria-label="年度概览">
+      {facts.map(([num,label,link])=>num>0&&<a href={link}><b>{num}</b>{label}</a>)}
+    </nav>
+    {volumes.length>0&&<section id="reading">
+      <h2>案头的书 <em>Reading</em></h2>
+      <div class="annual-books">{volumes.map(({book,count,i})=>
+        <a href={url('bookshelf/#book-'+book.id)} aria-label={book.title+'，当年 '+count+' 篇笔记'}>
+          <BookCover book={book} index={i}/><small>{count} 篇笔记</small>
+        </a>)}</div>
+    </section>}
+    {places.length>0&&<section id="places">
+      <h2>走过的地方 <em>Footprints</em></h2>
+      <div class="stops">{places.map(p=><a href={url('travel/#place-'+p.id)}>{p.title}<small>{p.when.slice(4).replace(/^-/,'').trim()}</small></a>)}</div>
+      <a class="map-link" href={url('travel/?year='+year)}>在地图上看这一年 ↗</a>
+    </section>}
+    {photos.length>0&&<section id="pictures">
+      <h2>光影 <em>Photographs</em></h2>
+      <div class="annual-pictures">{photos.map(p=><a href={p.href}><img loading="lazy" src={p.src} alt={p.label}/><small>{p.label}</small></a>)}</div>
+    </section>}
+    {research.length>0&&<section id="research">
+      <h2>研究与文献 <em>Research</em></h2>
+      {topics.length>0&&<p class="annual-tags">{topics.join('　/　')}</p>}
+      <ul>{research.map(r=><li><a href={r.href}><time datetime={r.day}>{r.day.slice(5)}</time>{r.title}</a></li>)}</ul>
+    </section>}
+    {items.length>0&&<section id="writing">
+      <h2>写作日历 <em>Writing</em></h2>
+      <div class="twelve">{months.map(m=>m.rows.length?
+        <a href={'#month-'+m.month} aria-label={Number(m.month)+' 月 '+m.rows.length+' 篇'}>
+          <b>{m.rows.length}</b><i style={{height:Math.ceil(56*m.rows.length/peak)+'px'}}></i>{m.month}
+        </a>:<span>{m.month}</span>)}</div>
+      {months.map(m=>m.rows.length>0&&<div class="month" id={'month-'+m.month}>
+        <h3>{Number(m.month)} 月</h3>
+        <ul>{m.rows.map(r=><li><a href={r.href}><time datetime={r.day}>{r.day.slice(5)}</time>{r.title}</a></li>)}</ul>
+      </div>)}
+    </section>}
+    <a class="map-link" href={url('archive/')}>返回岁时录 ↑</a>
+  </div>
+</Shell>
+<style>
+  .almanac { max-width:980px; padding-block:32px 64px; overflow-wrap:anywhere }
+  .annual-nav,.annual-nav div,.annual-facts,.stops,.stops a { display:flex; align-items:baseline; gap:12px 22px; flex-wrap:wrap }
+  .annual-nav { justify-content:space-between; font:15px/2 var(--serif); color:var(--muted) }
+  .annual-nav div { font:21px var(--latin) }
+  .annual-nav [aria-current],.annual-tags { color:var(--red) }
+  .annual-nav [aria-current] { text-decoration:underline; text-underline-offset:6px }
+  header { display:grid; grid-template-columns:2fr 3fr; align-items:center; gap:7%; padding:50px 0 }
+  h1 { font:500 clamp(74px,9vw,120px)/.95 var(--latin); letter-spacing:-.06em; color:var(--green); font-variant-numeric:lining-nums }
+  h1 :global(.seal) { margin-left:17px; width:.27em; color:var(--red); transform:rotate(-5deg) }
+  .annual-title p { font-size:19px; margin-top:16px; letter-spacing:.18em }
+  em { font:italic 20px/1.2 var(--latin); color:var(--muted); letter-spacing:0; margin-left:10px }
+  .annual-intro { border-left:1px solid var(--rule); padding-left:9% }
+  .annual-tags { font:14px/2 var(--serif); margin-bottom:12px }
+  .letter,.excerpt { white-space:pre-line; line-height:2.05; font-size:17px }
+  .date { display:block; color:var(--red); margin-bottom:8px; font:italic 18px/1.4 var(--latin) }
+  .excerpt span { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden }
+  small { display:block; color:var(--muted); font:14px/1.75 var(--serif); margin-top:10px }
+  .annual-facts { padding:14px 0; border-block:1px solid var(--rule); justify-content:space-between; color:var(--text); font-size:14px }
+  .annual-facts b { font:500 28px/1.4 var(--latin); color:var(--green); margin-right:8px }
+  section { padding:36px 0; border-bottom:1px solid var(--rule) }
+  h2 { font-size:23px; letter-spacing:.08em; margin-bottom:24px }
+  .annual-books { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:18px 4% }
+  .annual-books small { margin-top:14px }
+  .stops { gap:12px 28px }
+  .stops a { gap:8px; font-weight:600 }
+  .stops small { margin:0 }
+  .map-link { display:inline-block; margin-top:18px; color:var(--green); font-size:15px }
+  .annual-pictures { display:flex; flex-wrap:wrap; gap:24px }
+  .annual-pictures img { width:auto; height:auto; max-height:240px; max-width:100% }
+  .annual-pictures a { min-width:0 }
+  .month { padding:18px 0; display:grid; grid-template-columns:110px minmax(0,1fr); border-top:1px solid var(--faint); scroll-margin-top:20px }
+  .month h3 { font-size:17px; line-height:2.5 }
+  ul { list-style:none; padding:0; margin:0 }
+  li a { display:grid; grid-template-columns:78px minmax(0,1fr); gap:8px; padding:7px 0; line-height:1.8 }
+  time { font:18px/1.6 var(--latin); color:var(--muted) }
+  .twelve { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); margin:16px 0 24px; text-align:center; align-items:end; color:var(--muted); font:18px var(--latin) }
+  .twelve a { color:var(--green) }
+  .twelve b { font:14px var(--sans) }
+  .twelve i { display:block; margin:6px auto; width:42%; background:currentColor }
+  .almanac a:hover { color:var(--red) }
+  @media(max-width:740px){
+    header { grid-template-columns:1fr; gap:20px; padding:24px 0 }
+    .annual-intro { padding:0; border:0 }
+    .letter,.excerpt { font-size:15px }
+    .annual-facts { gap:6px 16px; justify-content:start }
+    .annual-facts b { font-size:22px }
+    .annual-books { grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px }
+    .month { grid-template-columns:1fr }
+    li a { grid-template-columns:56px minmax(0,1fr) }
+    .twelve { font-size:15px }
+  }
+</style>

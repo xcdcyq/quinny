@@ -129,6 +129,15 @@ main { padding-bottom:70px }
 .reading-preview .prose { font-size:16px }
 .reading-preview pre { white-space:pre-wrap }
 #confirm { width:min(91%,460px); padding:30px }
+#confirm:has(#privacy-review:not([hidden])) { width:min(94%,590px); max-height:90dvh; padding:clamp(16px,3vw,30px) }
+#privacy-review { padding:12px 0; margin:12px 0 20px; list-style:none; font:14px/1.8 var(--sans); border-block:1px solid var(--rule); overflow-wrap:anywhere }
+#privacy-review li { padding:3px 0 }
+#privacy-review .attention { color:var(--red) }
+#insert-note { margin:12px 0 }
+#insert-note label { font-size:14px }
+#library .section-head,#editor .section-head { flex-wrap:wrap }
+#library .section-head .inline-actions,#editor .section-head .inline-actions { flex-wrap:wrap }
+#note-target { min-width:0 }
 #confirm form { justify-content:flex-end; gap:15px }
 #feature-preview { margin:0 0 22px }
 #feature-preview img { max-height:360px; width:100%; object-fit:contain; background:var(--tint) }
@@ -202,6 +211,11 @@ figure.drop-target { outline:2px dashed var(--green); outline-offset:2px }
 #personal-kind button[aria-pressed=true] { border-color:currentColor; font-weight:600 }
 #personal-kind a { margin-left:auto }
 #personal-list .record-row>div:first-child { flex:1 1 225px }
+#annual-panel { padding:clamp(18px,4vw,34px); max-height:90dvh }
+#annual-panel .item-buttons { margin-top:20px }
+#annual-error { color:var(--red) }
+#item-refs input[type=text] { width:calc(100% - 28px); margin:0 0 8px 28px }
+.studio .attached input:not([type=checkbox],[type=range]) { padding:7px 10px; font-size:14px; margin-bottom:8px }
 #personal-dialog { padding:clamp(16px,3vw,32px); width:min(94%,640px); max-height:90dvh; overscroll-behavior:contain }
 #personal-editor fieldset { margin:0 }
 #personal-editor label { margin-top:14px }

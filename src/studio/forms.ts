@@ -3,6 +3,7 @@ import { url, type Profile } from '../site';
 import { asChange, newUpload, preview, showSelection, shelfFor, type Upload } from './artwork';
 import { mediaPath, settings, type Change } from './repository';
 import { parse, stringify } from 'yaml';
+import { noteKey } from '../lib/references';
 import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
 import renderMath from 'katex/contrib/auto-render';
@@ -366,6 +367,7 @@ export function fillEditor(key:string,raw:string,kind='blog',images=new Map<stri
   renderPreview();
 }
 export function switchKind(){
+  el('insert-note').hidden=value('kind')==='literature';
   el('pin-line').hidden=input('pinned').disabled=!['blog','study','reading','travel'].includes(value('kind'));
   const paper=value('kind')==='research';
   const fields=el<HTMLFieldSetElement>('paper-info');
@@ -521,9 +523,14 @@ export function renderPreview(){
   const target=el('rendered');
   const fragment=DOMPurify.sanitize(marked.parse(body,{async:false}),{
     ALLOWED_TAGS:['p','strong','b','i','em','hr','br','h1','h2','h3','h4','h5','h6','table','thead','tr','td','th','tbody','ol','ul','li','del','sup','sub','pre','code','blockquote','a','img'],
-    ALLOWED_ATTR:['alt','src'],RETURN_DOM_FRAGMENT:true,ALLOW_DATA_ATTR:false,
+    ALLOWED_ATTR:['alt','src','href'],RETURN_DOM_FRAGMENT:true,ALLOW_DATA_ATTR:false,
   });
   if(!fragment){target.replaceChildren();return}
+  for(const anchor of fragment.querySelectorAll('a')){
+    const key=noteKey(anchor.getAttribute('href')??'');
+    if(key){anchor.href=url(key+'/');anchor.target='_blank';anchor.rel='noopener noreferrer'}
+    else anchor.removeAttribute('href');
+  }
   for(const image of fragment.querySelectorAll('img')){
     const path=image.getAttribute('src')||'';
     if(/^\/media\/[\w-]+\.(png|jpe?g|webp)$/i.test(path))image.src=pendingImages.get(path)??savedImages.get(path)??url(path);

@@ -1,4 +1,6 @@
 ---
+import {render} from 'astro:content';
+import {notes,href} from '../lib/content';
 import Shell from '../layouts/Shell.astro';
 import BookCover from '../components/BookCover.astro';
 import Icon from '../components/Icon.astro';
@@ -6,7 +8,19 @@ import {personal,readingLinks} from '../lib/personal';
 import {url} from '../site';
 import '../styles/personal.css';
 const links=await readingLinks();
-const books=personal.books.map(b=>({...b,notes:links(b)}));
+const books=personal.books.map(b=>{
+  const notes=links(b);
+  const chapter=(key:string)=>b.chapters?.[key]??'';
+  const groups=[...new Set(notes.map(n=>chapter(n.key)))].sort((a,b)=>a.localeCompare(b,'zh-CN',{numeric:true}));
+  return {...b,notes,groups:groups.map(label=>({label,entries:notes.filter(n=>chapter(n.key)===label)}))};
+});
+const selectedKeys=new Set(books.flatMap(b=>b.refs));
+const longNotes=(await notes()).filter(n=>!n.data.sample&&selectedKeys.has(n.collection+'/'+n.id)&&
+  (n.body?.match(/^##\s+\S/gm)?.length??0)>=3);
+const outlines=await Promise.all(longNotes.map(async n=>({
+  key:n.collection+'/'+n.id,title:n.data.title,link:href(n),
+  headings:(await render(n)).headings.filter(h=>h.depth===2)
+})));
 const statuses=[...new Set(books.map(b=>b.status))];
 const total=new Set(books.flatMap(b=>b.notes.map(n=>n.href))).size;
 ---
@@ -35,10 +49,20 @@ const total=new Set(books.flatMap(b=>b.notes.map(n=>n.href))).size;
           <h2>{book.title}</h2>
           {book.credit&&<p class="author-name">{book.credit}</p>}
           {book.caption&&<p class="book-comment">{book.caption}</p>}
+          {outlines.filter(o=>book.refs.includes(o.key)&&o.headings.length>0).map(o=>
+            <details class="long-toc" open>
+              <summary>长笔记目录 · {o.headings.length} 节</summary>
+              <nav aria-label={o.title+' 的目录'}>
+                {o.headings.map(h=><a href={o.link+'#'+h.slug}>{h.text}</a>)}
+              </nav>
+            </details>)}
         </div>
         <div class="linked-notes">
           <h3>阅读笔记 <em lang="en">Notes</em></h3>
-          {book.notes.map(n=><a href={n.href}><time datetime={n.date}>{n.date.replaceAll('-','.')}</time><span>{n.title}</span><Icon name="right" size={16}/></a>)}
+          {book.groups.map(group=><div class="chapter-group">
+            {(group.label||book.groups.length>1)&&<h4>{group.label||'综合笔记'}</h4>}
+            {group.entries.map(n=><a href={n.href}><time datetime={n.date}>{n.date.replaceAll('-','.')}</time><span>{n.title}</span><Icon name="right" size={16}/></a>)}
+          </div>)}
           {!book.notes.length&&<p>还没有公开的读书笔记。</p>}
         </div>
       </section>)}
@@ -87,6 +111,12 @@ const total=new Set(books.flatMap(b=>b.notes.map(n=>n.href))).size;
   openLink();
 </script>
 <style>
+  .long-toc { margin-top:25px; padding-top:15px; border-top:1px solid var(--rule) }
+  .long-toc summary { cursor:pointer; font:600 15px/1.8 var(--serif); color:var(--green) }
+  .long-toc nav { margin-top:8px }
+  .long-toc a { display:block; padding:4px 0; font:17px/1.45 var(--latin),var(--serif); overflow-wrap:anywhere }
+  .long-toc a:hover { color:var(--green); text-decoration:underline; text-underline-offset:4px }
+  .chapter-group h4 { margin:18px 0 8px; color:var(--red); font:600 15px/1.5 var(--serif) }
   .book-row { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:30px clamp(24px,3vw,48px); padding:34px 4px 0 0 }
   .book { position:relative; display:block; min-width:0 }
   .spine-label { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; font:13px/1.8 var(--sans); color:var(--muted); padding:16px 0 }

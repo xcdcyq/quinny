@@ -9,11 +9,11 @@ import {documents,type Shelf} from './library';
 import {collectionsPath,type Change} from './repository';
 
 type Entry=Book|Place;
-type Group=keyof Personal;
-type Selection={books:string[];places:string[];added:Personal;uploads:Upload[]};
+type Group='books'|'places';
+export type Selection={chapters?:Record<string,string>;books:string[];places:string[];added:Personal;uploads:Upload[]};
 interface Desk {
   current:()=>Shelf;
-  confirmSave:(label:string)=>Promise<boolean>;
+  confirmSave:(label:string,details?:string[])=>Promise<boolean>;
   ask:(title:string,copy:string,ok:string)=>Promise<boolean>;
   pending:(label:string,task:()=>Promise<void>)=>Promise<void>;
   saved:(path:string)=>void;
@@ -45,11 +45,46 @@ export function bindPersonal(desk:Desk){
   const patterns=document.querySelectorAll<HTMLButtonElement>('[data-pattern]');
   const colors=document.querySelectorAll<HTMLButtonElement>('[data-color]');
   let data:Personal,group:Group='books',editing:Entry|undefined;
-  let refs:Set<string>,image='',upload:Upload|undefined,pattern=0;
+  let chapters:Record<string,string>={},refs:Set<string>,image='',upload:Upload|undefined,pattern=0;
   let map:ReturnType<typeof atlas>;
   let attached=false,selection:Selection;
   const incoming=location.hash.match(/^#new-place(?:=(-?[\d.]+),(-?[\d.]+))?$/);
   if(incoming)history.replaceState(null,'',location.pathname+location.search);
+
+  const annual=el<HTMLDialogElement>('annual-panel');
+  const yearInput=input('annual-year');
+  const readYear=()=>{
+    const entry=data.annual?.[yearInput.value];
+    input('annual-words').value=entry?.keywords.join('，')??'';
+    input('annual-letter').value=entry?.letter??'';
+    text('annual-error','');
+  };
+  button('edit-annual').onclick=()=>{
+    const years=new Set([String(new Date().getFullYear()),...documents(desk.current()).filter(d=>!d.sample).map(d=>d.day.slice(0,4)),
+      ...data.places.map(p=>p.when.slice(0,4)),...Object.keys(data.annual??{})]);
+    el('annual-years').replaceChildren(...[...years].filter(Boolean).sort().reverse().map(y=>new Option(y,y)));
+    yearInput.value=String(new Date().getFullYear());readYear();annual.showModal();
+  };
+  yearInput.oninput=readYear;
+  button('annual-cancel').onclick=()=>annual.close();
+  annual.oncancel=e=>{if(form('annual-form').inert)e.preventDefault()};
+  form('annual-form').onsubmit=async e=>{
+    e.preventDefault();
+    const y=yearInput.value,letter=input('annual-letter').value.trim();
+    const keywords=[...new Set(input('annual-words').value.split(/[,，、]/).map(w=>w.trim()).filter(Boolean))];
+    const next={...data,annual:{...data.annual}};
+    if(letter||keywords.length)next.annual[y]={keywords,letter};else delete next.annual[y];
+    if(!await desk.confirmSave(y+' 年的寄语与关键词'))return;
+    await desk.pending('正在保存年度回顾…',async()=>{
+      const shelf=desk.current();
+      form('annual-form').inert=true;
+      try{
+        shelf.state=await shelf.source.save(changes(next,[]),'Edit year in review '+y);
+        data=next;annual.close();desk.saved('archive/');
+      }catch(err){text('annual-error',err instanceof Error?err.message:'保存失败');throw err}
+      finally{form('annual-form').inert=false}
+    });
+  };
 
   function list(){
     const isBook=group==='books';
@@ -81,6 +116,16 @@ export function bindPersonal(desk:Desk){
       check.onchange=()=>check.checked?refs.add(d.key):refs.delete(d.key);
       label.append(check,[d.day,d.title].filter(Boolean).join('　'));
       box.append(label);
+      if(group==='books'){
+        const chapter=document.createElement('input');
+        chapter.type='text';chapter.maxLength=64;chapter.hidden=!check.checked;
+        chapter.placeholder='章节（选填），例如 第 5 章';
+        chapter.setAttribute('aria-label',d.title+' 所属章节');
+        chapter.value=chapters[d.key]??'';
+        chapter.oninput=()=>{chapters[d.key]=chapter.value.trim()};
+        check.addEventListener('change',()=>{chapter.hidden=!check.checked});
+        box.append(chapter);
+      }
     }
     if(!rows.length)box.textContent='没有匹配的公开文章。';
     box.scrollTop=0;
@@ -122,7 +167,7 @@ export function bindPersonal(desk:Desk){
     bookFields.hidden=bookFields.disabled=el('jacket').hidden=!book;
     locationFields.hidden=locationFields.disabled=book;
     el('reference-picker').hidden=attached;
-    refs=new Set(item?.refs);
+    refs=new Set(item?.refs);chapters={...b?.chapters};
     text('personal-title',(item?'编辑':'添加')+(book?'书籍':'地点'));
     text('item-label',book?'书名':'地点名称');
     text('credit-label',book?'作者':'国家或地区');
@@ -199,7 +244,8 @@ export function bindPersonal(desk:Desk){
     if(editor.inert)return;
     const common={id:editing?.id??crypto.randomUUID(),title:value('name'),credit:value('credit'),
       caption:value('caption')||undefined,image:image||undefined,refs:[...refs]};
-    const item:Entry=group==='books'?{...common,status:value('state'),genre:value('genre'),pattern,color:value('color')}:
+    const item:Entry=group==='books'?{...common,status:value('state'),genre:value('genre'),pattern,color:value('color'),
+      chapters:Object.fromEntries(Object.entries(chapters).filter(([key,name])=>refs.has(key)&&name))}:
       {...common,when:value('when'),lat:Number(value('lat')),lng:Number(value('lng'))};
     if(attached){
       selection.added=replace(selection.added,group,item.id,item);
@@ -208,7 +254,10 @@ export function bindPersonal(desk:Desk){
       if(upload)selection.uploads.push(upload);
       panel.close();update(true);return;
     }
-    if(!await desk.confirmSave('「'+item.title+'」及其关联信息'))return;
+    const details=['lat' in item?item.when+' · 纬度 '+item.lat+' · 经度 '+item.lng:item.status+' · '+item.genre,
+      '关联 '+refs.size+' 篇公开文章'+(item.image?'，包含配图':'')];
+    if('lat' in item)details.push('经纬度将在地图和网页源文件中公开，请避免标记私人地址。');
+    if(!await desk.confirmSave('「'+item.title+'」及其关联信息',details))return;
     await desk.pending('正在保存…',async()=>{
       editor.inert=true;text('item-error','');
       try{await persist(replace(data,group,item.id,item),upload?[upload]:[])}
@@ -246,6 +295,17 @@ export function bindPersonal(desk:Desk){
         });
         remove.setAttribute('aria-label','取消关联'+item.title);
         row.append(remove);list.append(row);
+        if(g==='books'){
+          const chapter=document.createElement('input');
+          chapter.maxLength=64;chapter.placeholder='所属章节（选填），例如 第 5 章';
+          chapter.value=selection.chapters?.[item.id]??'';
+          chapter.setAttribute('aria-label',item.title+' 所属章节');
+          chapter.oninput=()=>{
+            selection.chapters??={};selection.chapters[item.id]=chapter.value;
+            input('article-personal').value=JSON.stringify(selection);
+          };
+          row.after(chapter);
+        }
       }
     }
     visibility();
@@ -263,19 +323,30 @@ export function bindPersonal(desk:Desk){
   function begin(key:string,snapshot?:string){
     const ids=(g:Group)=>data[g].filter(i=>i.refs.includes(key)).map(i=>i.id);
     selection=snapshot?JSON.parse(snapshot):{books:ids('books'),places:ids('places'),added:{books:[],places:[]},uploads:[]};
+    if(!selection.chapters)selection.chapters=Object.fromEntries(data.books.map(b=>[b.id,b.chapters?.[key]??'']));
     update();
   }
   function prepare(key:string){
     if(el('article-links').hidden)return;
-    const next:Personal={books:[],places:[]};
+    const next:Personal={...data,books:[],places:[]};
     const images=new Set<string>();
     for(const g of groups){
       const wanted=new Set(selection[g]);
       const fresh=selection.added[g].filter(i=>wanted.has(i.id));
       const items:Entry[]=[...fresh,...data[g]];
       const modified=items.map(i=>{
-        if(wanted.has(i.id)===i.refs.includes(key))return i;
-        return {...i,refs:wanted.has(i.id)?[key,...i.refs]:i.refs.filter(r=>r!==key)};
+        const keep=wanted.has(i.id);
+        const refChange=keep!==i.refs.includes(key);
+        const refs=refChange?(keep?[key,...i.refs]:i.refs.filter(r=>r!==key)):i.refs;
+        if('status' in i){
+          const label=keep?selection.chapters?.[i.id]?.trim():'';
+          if((i.chapters?.[key]??'')!==(label??'')){
+            const chapters={...i.chapters};
+            if(label)chapters[key]=label;else delete chapters[key];
+            return {...i,refs,chapters};
+          }
+        }
+        return refChange?{...i,refs}:i;
       });
       for(const i of fresh)if(i.image)images.add(i.image);
       Object.assign(next,{[g]:modified});
@@ -287,6 +358,7 @@ export function bindPersonal(desk:Desk){
     async load(){data=JSON.parse(await desk.current().source.read(collectionsPath))},
     open(){list()},
     begin,visibility,prepare,
+    catalog(){return data},
     fromMap(){
       if(!incoming)return false;
       group='places';list();edit(group);

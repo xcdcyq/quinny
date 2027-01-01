@@ -1,0 +1,45 @@
+---
+import {collectArchive} from '../lib/archive-data';
+const {records}=await collectArchive();
+const entries=records.filter(r=>!r.sample).map(({day,title,href})=>({day,title,href}));
+---
+<section id="today-memory" hidden data-entries={JSON.stringify(entries)}>
+  <div class="heading"><h2>那年今日</h2><span class="english">On this day</span></div>
+  <a>
+    <time></time>
+    <strong></strong>
+  </a>
+</section>
+<script>
+  const panel=document.getElementById('today-memory')!;
+  const entries:{day:string;title:string;href:string}[]=JSON.parse(panel.dataset.entries!);
+  function recall(){
+    const now=new Date(),year=now.getFullYear();
+    const today=Date.UTC(year,now.getMonth(),now.getDate());
+    const dates=entries.flatMap(item=>{
+      const [y,m,d]=item.day.split('-').map(Number);
+      if(y>=year)return [];
+      const deltas=[year-1,year,year+1].map(n=>(Date.UTC(n,m-1,d)-today)/86400000);
+      const offset=deltas.sort((a,b)=>Math.abs(a)-Math.abs(b))[0];
+      const same=m===now.getMonth()+1&&d===now.getDate();
+      return Math.abs(offset)<=3?[{...item,same,distance:Math.abs(offset),ago:year-y}]:[];
+    }).sort((a,b)=>Number(b.same)-Number(a.same)||a.distance-b.distance||a.ago-b.ago);
+    const entry=dates[0];
+    panel.hidden=!entry;
+    if(!entry)return;
+    const time=panel.querySelector('time')!;
+    time.dateTime=entry.day;
+    time.textContent=entry.day.replaceAll('-','.')+'　·　'+(entry.same?entry.ago+' 年前的今天':'往年这几天');
+    panel.querySelector('a')!.href=entry.href;
+    panel.querySelector('strong')!.textContent=entry.title+'\u00a0↗';
+  }
+  recall();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)recall()});
+</script>
+<style>
+  #today-memory { margin-bottom:32px }
+  #today-memory a { display:block; padding:12px 0 17px; border-bottom:1px solid var(--rule) }
+  #today-memory time { color:var(--red); font:14px/1.7 var(--sans) }
+  #today-memory strong { display:block; margin-top:7px; font:600 18px/1.75 var(--serif); text-wrap:pretty; overflow-wrap:anywhere }
+  #today-memory a:hover { color:var(--green) }
+</style>

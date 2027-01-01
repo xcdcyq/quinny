@@ -1,5 +1,6 @@
 ---
 import ArticleImage from '../components/ArticleImage.astro';
+import Anniversary from '../components/Anniversary.astro';
 import Cover from '../components/Cover.astro';
 import AuthorProfile from '../components/AuthorProfile.astro';
 import Shell from '../layouts/Shell.astro';
@@ -44,6 +45,7 @@ const selected = entries.filter(e => e.data.featured).sort((a,b) => a.data.featu
       {!entries.length && <p>下一篇文章正在写作中。</p>}
     </section>
     <aside>
+      <Anniversary/>
       {groups.length>0 && <section class="directory">
         <div class="heading"><h2>分类索引</h2><span class="english" lang="en">Index</span></div>
         <nav class="personal-links" aria-label="个人空间">

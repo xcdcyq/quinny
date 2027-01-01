@@ -2,27 +2,34 @@
 import { Image } from 'astro:assets';
 import Shell from '../layouts/Shell.astro';
 import Icon from '../components/Icon.astro';
-import {site,url} from '../site';
+import {site} from '../site';
+import {photographs} from '../lib/photography';
 import {pictures} from '../lib/pictures';
-const originals=site.photos??[];
-const builtIn=Object.values(pictures).filter(p=>!p.sample||site.showSamples);
+const originals=await photographs();
+const builtIn=Object.values(pictures).filter(p=>!p.sample||(!originals.length&&site.showSamples));
+const single=originals.length===1&&!builtIn.length;
 const albums=[...new Set([...originals,...builtIn].map(p=>p.album))];
 ---
 <Shell title="摄影" section="photography">
   <div class="wrap">
     <div class="intro">
       <h1>摄影 <span class="english">Photography</span></h1>
-      {site.showSamples && <p>标有“示例”的图像由 AI 生成，仅用于展示画廊排版。</p>}
+      {builtIn.some(p=>p.sample) && <p>标有“示例”的图像由 AI 生成，仅用于展示画廊排版。</p>}
     </div>
     {albums.length>1 && <nav class="albums" aria-label="按相册筛选">
       <button data-album="" aria-pressed="true">全部</button>
       {albums.map(album=><button data-album={album} aria-pressed="false">{album}</button>)}
     </nav>}
     {!albums.length && <p>相册里还没有作品。</p>}
-    <div class="gallery">
-      {originals.map(({id,title,album,alt})=><figure data-album={album}>
-        <button aria-label={'放大查看'+title}><img src={url(id)} alt={alt||title} loading="lazy" decoding="async"/></button>
-        <figcaption>{title}<span>{album}</span></figcaption>
+    <div class:list={['gallery',{single}]}>
+      {originals.map(({src,title,album,alt,article,day})=><figure data-album={album}>
+        <button aria-label={'放大查看'+title}><img src={src} alt={alt||title} loading="lazy" decoding="async"/></button>
+        <figcaption class="caption">
+          <div class="photo-meta">{album}{day&&<time datetime={day}>{day.replaceAll('-','.')}</time>}</div>
+          <h2>{title}</h2>
+          {single&&article&&article.description!==title&&<p>{article.description}</p>}
+          {article&&<a class="link" href={article.href} aria-label={'阅读摄影手记《'+article.title+'》'}>阅读手记 ↗</a>}
+        </figcaption>
       </figure>)}
       {builtIn.map(({src,alt,title,album,sample}) => <figure data-album={album}>
         <button aria-label={'放大查看'+title}>
@@ -65,7 +72,8 @@ const albums=[...new Set([...originals,...builtIn].map(p=>p.album))];
     photo.srcset=image.srcset;
     photo.src=image.src;
     photo.alt=image.alt;
-    viewer.querySelector('span')!.textContent=(current+1)+' / '+items.length+' · '+photo.alt;
+    buttons[0].hidden=buttons[1].hidden=items.length<2;
+    viewer.querySelector('span')!.textContent=(items.length>1?(current+1)+' / '+items.length+' · ':'')+photo.alt;
     if(!viewer.open) viewer.showModal();
   }
   all.forEach(button=>button.onclick=()=>show(items.indexOf(button)));
@@ -85,6 +93,18 @@ const albums=[...new Set([...originals,...builtIn].map(p=>p.album))];
   figure img { width:100%; height:auto }
   figcaption { gap:14px }
   .gallery { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:28px }
+  .gallery:has(>figure:nth-child(2):last-child) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .gallery.single { grid-template-columns:1fr }
+  .single figure { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:clamp(35px,6vw,84px); align-items:center; margin-bottom:28px }
+  .single img { max-height:clamp(450px,68dvh,750px); object-fit:contain; object-position:right; width:auto; margin-left:auto }
+  .caption { display:block; font-size:16px }
+  .photo-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; font:13px/1.8 var(--sans); color:var(--muted) }
+  .photo-meta time { font:17px/1.5 var(--latin); font-variant-numeric:lining-nums }
+  .caption h2 { font-size:19px; line-height:1.6; margin:5px 0 }
+  .single .caption { margin:0; max-width:360px }
+  .single .caption h2 { font-size:clamp(24px,2.4vw,32px); margin:14px 0 10px; letter-spacing:.06em }
+  .caption p { line-height:1.9; margin-bottom:18px; color:var(--text) }
+  .caption a { margin-top:6px }
   figure button { display:block; cursor:zoom-in; width:100% }
   figcaption { display:flex; justify-content:space-between; margin-top:14px; align-items:baseline }
   figcaption span { font:13px/1.6 var(--sans); color:var(--muted) }
@@ -93,5 +113,12 @@ const albums=[...new Set([...originals,...builtIn].map(p=>p.album))];
   #viewer div { display:flex; justify-content:center; align-items:center; gap:6px; font-size:14px; margin-top:10px }
   #viewer button { width:40px; height:40px }
   #viewer button:hover { color:#c3dece }
-  @media(max-width:720px) { .gallery { grid-template-columns:1fr } }
+  @media(max-width:720px) {
+    .gallery,.gallery:has(>figure:nth-child(2):last-child),.single figure { grid-template-columns:1fr }
+    .single figure { gap:18px }
+    .single img { margin-inline:auto; max-height:70dvh }
+    .single .caption { max-width:none }
+    .single .caption h2 { margin:6px 0 }
+    .caption p { margin-bottom:6px }
+  }
 </style>

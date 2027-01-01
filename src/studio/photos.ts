@@ -11,21 +11,22 @@ export function caption(photo:Photo,photos:Photo[]){
   input('photo-name').value=photo.title;
   input('photo-album').value=photo.album;
   input('photo-alt').value=photo.alt;
+  input('photo-day').value=photo.day??'';
   panel.returnValue='';
   panel.showModal();
   return new Promise<Photo|null>(resolve=>{
     panel.onclose=()=>resolve(panel.returnValue==='yes'?{...photo,title:input('photo-name').value.trim(),
-      album:input('photo-album').value.trim(),alt:input('photo-alt').value.trim()}:null);
+      album:input('photo-album').value.trim(),day:input('photo-day').value||undefined,alt:input('photo-alt').value.trim()}:null);
   });
 }
 export function gallery(shelf:Shelf,photos:Photo[],save:(next:Photo[],label:string,remove?:Photo)=>void){
   el('restore-art').hidden=true;
-  text('art-info','作品在摄影页公开展示。拖动照片或点前移、后移调整顺序。支持多选，单张不超过 12 MB。');
+  text('art-info','这里管理单独上传的摄影作品，可拖动排序。支持多选，单张不超过 12 MB。公开「摄影手记」的图片自动收录，需在原文中编辑。');
   const list=el('art-list');
   list.replaceChildren();
   if(!photos.length){
     const empty=document.createElement('p');
-    empty.className='picture-empty';empty.textContent='从「添加图片」上传第一幅摄影作品，填写标题和相册。';
+    empty.className='picture-empty';empty.textContent='还没有单独上传的作品。可点「添加图片」上传，手记中的照片无需重复上传。';
     list.append(empty);
   }
   function move(from:number,to:number){

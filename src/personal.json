@@ -13,6 +13,12 @@
         "blog/reading-2026-11-03",
         "blog/reading-2026-07-28"
       ],
+      "chapters": {
+        "blog/reading-2026-07-28": "第 5 章",
+        "blog/reading-2026-11-03": "第 8 章",
+        "blog/reading-2026-11-04": "第 8 章",
+        "blog/reading-2026-12-02": "第 8 章"
+      },
       "pattern": 0,
       "color": "#225456"
     },

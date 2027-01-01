@@ -4,10 +4,12 @@ import Shell from '../layouts/Shell.astro';
 import Seal from '../components/Seal.astro';
 import Icon from '../components/Icon.astro';
 import { collectArchive } from '../lib/archive-data';
+import { reviewYears } from '../lib/years';
 import { nickname, url } from '../site';
 import '../styles/archive.css';
 
 const {records,years,topics}=await collectArchive();
+const editions=reviewYears(records);
 const personal=records.filter(r=>!r.sample);
 const initialYears=years.filter(year=>personal.some(r=>r.year===year));
 const span=[...new Set([initialYears.at(-1),initialYears[0]].filter(Boolean))].join(' — ');
@@ -26,6 +28,7 @@ const filters=[
         <h1>岁时录 <Seal/></h1>
         <p>写作与研究归档{span && <span>{span}</span>}</p>
         <nav class="archive-shortcuts" aria-label="个人空间">
+          {editions.length>0&&<a class="link" href={url('archive/'+editions[0]+'/')}>年度回顾 <Icon name="right" size={16}/></a>}
           <a class="link" href={url('bookshelf/')}>个人书架 <Icon name="right" size={16}/></a>
           <a class="link" href={url('travel/')}>旅行足迹 <Icon name="right" size={16}/></a>
         </nav>
@@ -73,6 +76,7 @@ const filters=[
               <header class="volume-heading">
                 <h2>{year}</h2>
                 <span>{count} 篇</span>
+                {editions.includes(year)&&<a class="year-edition" href={url('archive/'+year+'/')}>年度回顾 ↗</a>}
                 <div class="calendar" role="group" aria-label={year+' 年各月篇数，点击月份筛选'} hidden>
                   {months.map(month=><button data-month={month} type="button" aria-pressed="false"><i></i>{month}</button>)}
                 </div>

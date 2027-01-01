@@ -101,6 +101,7 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
           <div class="inline-actions" id="personal-kind">
             <button data-collection="books" type="button" aria-pressed="true">个人书架</button>
             <button data-collection="places" type="button" aria-pressed="false">旅行足迹</button>
+            <button type="button" id="edit-annual">年度寄语</button>
             <a class="link" id="personal-link" href={url('bookshelf/')} target="_blank" rel="noopener">查看页面 ↗</a>
           </div>
           <p class="hint">发布后的书目和地点公开可见。删除条目不会删除文章或图片。</p>
@@ -164,7 +165,7 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
                 <label>公开邮箱<input id="email" type="email" placeholder="留空则隐藏"/></label>
                 <label>GitHub 主页<input id="github" type="url" pattern="https://github\.com/.+" placeholder="https://github.com/…"/></label>
               </details>
-              <label class="toggle"><input id="showSamples" type="checkbox"/> 显示示例文章、章节和摄影样图</label>
+              <label class="toggle"><input id="showSamples" type="checkbox"/> 显示示例文章、章节及空画廊的样图</label>
               <div class="bottom-actions"><button type="button" class="secondary" id="revert">撤销本次修改</button><button class="primary save"><span>保存设置</span></button></div>
             </div>
             <div class="live">
@@ -185,7 +186,10 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
         <section id="library" data-titles={JSON.stringify(titles)} hidden>
           <div class="section-head">
             <div class="heading"><h1>文章管理</h1><span class="english">Writing</span></div>
-            <button class="primary" id="create"><Icon name="plus" size={18}/>新建文章</button>
+            <div class="inline-actions">
+            <input type="file" id="backup-file" accept=".zip,application/zip" hidden/>
+            <button id="import-zip" type="button">导入备份</button>
+            <button class="primary" id="create"><Icon name="plus" size={18}/>新建文章</button></div>
           </div>
           <nav id="shelves" aria-label="文稿位置">
             <button type="button" data-shelf="entries" aria-pressed="true">文章</button>
@@ -215,6 +219,7 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
             <button type="button" class="link" id="back"><Icon name="left" size={17}/>文章列表</button>
             <div class="inline-actions">
               <button type="button" id="download">下载文稿</button>
+              <button type="button" id="export-zip">备份 ZIP</button>
               <button class="primary save"><Icon name="check" size={17}/><span>保存文章</span></button>
             </div>
           </div>
@@ -268,13 +273,17 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
                   <button type="button" data-format="link" title="链接" aria-label="链接"><Icon name="out" size={16}/></button>
                 </div>
               </div>
+              <div id="insert-note" class="attach-line">
+                <label>引用站内文章<select id="note-target"></select></label>
+                <button type="button" id="note-insert" class="link">插入引用</button>
+              </div>
               <textarea id="body" rows="13" required placeholder="从第一段开始……"></textarea>
               <div id="inline-art" class="media-strip" aria-label="管理正文插图" hidden></div>
               <p class="hint" id="image-hint" role="status">可多选、粘贴或拖入图片，方括号里可改图片说明。图片随正文保存。</p>
-              <p class="hint">支持 Markdown 和数学公式。私人草稿请下载到本机，不要发布到公开仓库。</p>
+              <p class="hint">支持 Markdown 和数学公式。下载文稿仅含 Markdown，备份 ZIP 可保留本地附件与关联。</p>
               <label>永久链接名<input id="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="90" placeholder="例如 tide-at-dawn" title="用小写字母、数字和短横线组成"/></label>
               <div id="metadata">
-                <div class="pair"><label>分类<input id="category" maxlength="40" /></label><label>标签<input id="tags" placeholder="海岸，生活"/></label></div>
+                <div class="pair"><label>分类<input id="category" maxlength="40" list="common-categories"/><datalist id="common-categories"><option value="摄影手记"/></datalist></label><label>标签<input id="tags" placeholder="海岸，生活"/></label></div>
                 <label>精选排序<input type="number" id="featured" placeholder="不精选" min="1" step="1"/></label>
                 <fieldset><legend>文章代表图</legend>
                   <input type="hidden" id="picture"/>
@@ -319,6 +328,21 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
         </form>
       </div>
     </main>
+    <dialog id="annual-panel" aria-labelledby="annual-heading">
+      <form id="annual-form">
+        <h2 id="annual-heading">年度回顾</h2>
+        <label>年份<input id="annual-year" list="annual-years" pattern="[1-9][0-9]{3}" maxlength="4" required inputmode="numeric"/></label>
+        <datalist id="annual-years"></datalist>
+        <label>年度关键词<input id="annual-words" placeholder="中文或英文逗号分隔" maxlength="100"/></label>
+        <label>写给这一年的话<textarea id="annual-letter" rows="8" maxlength="2800"></textarea></label>
+        <p class="hint">回顾页公开可见，文章和地点会自动汇总。清空关键词和寄语后保存，可以撤下手写内容。</p>
+        <p role="alert" id="annual-error"></p>
+        <div class="inline-actions item-buttons">
+          <button type="button" class="secondary" id="annual-cancel">取消</button>
+          <button class="primary" id="annual-save">保存</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="personal-dialog" aria-labelledby="personal-title">
       <form id="personal-editor">
         <div class="version-head"><h2 id="personal-title">编辑书籍</h2><button type="button" id="personal-close" aria-label="关闭"><Icon name="close"/></button></div>
@@ -373,6 +397,7 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
         <label>作品名称<input id="photo-name" required maxlength="64" pattern=".*\S.*"/></label>
         <label>相册<input id="photo-album" required maxlength="32" pattern=".*\S.*" list="album-names"/></label>
         <datalist id="album-names"></datalist>
+        <label>拍摄日期<input id="photo-day" type="date"/><small class="hint">选填，填写后在相应年度回顾中展示</small></label>
         <label>画面描述<input id="photo-alt" maxlength="160" placeholder="供使用屏幕阅读器的读者了解画面"/></label>
         <div class="inline-actions"><button class="secondary" formnovalidate value="cancel">取消</button><button class="primary" value="yes">继续</button></div>
       </form>
@@ -408,6 +433,7 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
     </dialog>
     <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-copy">
       <h2 id="confirm-title"></h2><p id="confirm-copy"></p>
+      <ul id="privacy-review" hidden></ul>
       <form method="dialog"><button class="secondary" value="no">取消</button><button class="primary" id="accept" value="yes">确认</button></form>
     </dialog>
     <script>import '../../studio/app';</script>

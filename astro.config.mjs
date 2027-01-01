@@ -15,6 +15,9 @@ function mediaPaths() {
       node.properties.src = base.replace(/\/$/, '') + node.properties.src;
       node.properties.loading = 'lazy';
     }
+    if(node.tagName==='a' && /^\/(?:quinny\/)?(?:blog|research)\//.test(node.properties.href??'')){
+      node.properties.href=base.replace(/\/$/,'')+node.properties.href.replace(/^\/quinny\//,'/');
+    }
     node.children?.forEach(visit);
   }
   return visit;

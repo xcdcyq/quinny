@@ -1,5 +1,6 @@
 ---
 import { render } from 'astro:content';
+import NoteLinks from '../../components/NoteLinks.astro';
 import ArticleImage from '../../components/ArticleImage.astro';
 import '@fontsource/jetbrains-mono/400.css';
 import 'katex/dist/katex.min.css';
@@ -47,7 +48,7 @@ const label = ['文献学习日志','读书笔记'].includes(category)?category:
           {sample && <span class="sample">{paper?'演示排版 · 非真实论文':'示例文章'}</span>}
         </div>
         {(books.length>0||stops.length>0)&&<nav class="destinations" aria-label="关联书目与旅行地点">
-          {books.map(b=><a href={url('bookshelf/#book-'+b.id)}>书架 · {b.title} ↗</a>)}
+          {books.map(b=><a href={url('bookshelf/#book-'+b.id)}>书架 · {b.title}{b.chapters?.[key]?' · '+b.chapters[key]:''} ↗</a>)}
           {stops.map(p=><a href={url('travel/#place-'+p.id)}>足迹 · {p.title} ↗</a>)}
         </nav>}
         <button id="resume-article" class="link" type="button" hidden></button>
@@ -67,6 +68,7 @@ const label = ['文献学习日志','读书笔记'].includes(category)?category:
       {section==='blog' && <div class="tags">
         {tags.map(tag => <a href={url('blog/?tag='+encodeURIComponent(tag))}># {tag}</a>)}
       </div>}
+      {!sample&&<NoteLinks current={key}/>}
       <nav class="siblings" aria-label="文章翻页">
         {older && <a rel="prev" href={href(older)}><span>上一篇</span>{older.data.title}</a>}
         {newer && <a rel="next" href={href(newer)}><span>下一篇</span>{newer.data.title}</a>}
