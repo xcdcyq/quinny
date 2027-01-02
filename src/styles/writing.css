@@ -1,0 +1,56 @@
+#editor:not([data-writing="split"]) .editor-grid { grid-template-columns:minmax(0,800px); justify-content:center }
+#editor:not([data-writing="split"]) .reading-preview { display:none }
+.writing-head,.writing-head div,#fragment-form .inline-actions { display:flex; align-items:center }
+.writing-head { margin:26px 0 10px; justify-content:space-between; gap:8px; font:15px var(--sans); flex-wrap:wrap }
+.writing-head div { gap:clamp(10px,3vw,21px) }
+.writing-head button { font:14px/2.5 var(--sans); color:var(--muted); border-bottom:2px solid transparent }
+.writing-head button[aria-pressed=true] { color:var(--green); border-color:currentColor; font-weight:600 }
+.writing-sheet { border:1px solid var(--control-line); border-radius:3px; background:var(--control-bg) }
+.writing-sheet:focus-within { border-color:var(--green) }
+.writing-sheet .tools-line { margin:0; padding:6px; background:var(--control-bg); border-bottom:1px solid var(--rule); position:sticky; top:0; z-index:2 }
+.writing-sheet .formats { flex:1 1 auto; gap:2px }
+.writing-sheet .formats button { border-radius:3px; height:36px; font-weight:500 }
+.writing-sheet .formats button:disabled { cursor:default }
+.writing-sheet .formats button[data-visual=code] { font:14px monospace }
+.writing-sheet .formats button[data-visual=undo],.writing-sheet .formats button[data-visual=redo] { font:22px var(--sans) }
+.writing-sheet .formats button[aria-pressed=true] { color:var(--paper); background:var(--green) }
+#writing-count { margin:0 10px 0 0 }
+#editor[data-writing=split] #writing-count { display:none }
+.studio .writing-sheet textarea#body { display:block; border:0; margin:0; outline:0; box-shadow:none; font:15px/2 ui-monospace,monospace; height:55vh }
+#visual .ProseMirror { min-height:clamp(370px,53vh,760px); padding:clamp(18px,4vw,46px); outline:none; font:18px/2 var(--serif); overflow-wrap:anywhere; white-space:pre-wrap; white-space:break-spaces; scroll-margin-top:96px }
+#visual .ProseMirror>p:only-child:has(>.ProseMirror-trailingBreak:only-child)::before { content:'从第一段开始……'; color:var(--muted); pointer-events:none; position:absolute }
+#visual .ProseMirror h2 { font-size:1.38em }
+#visual .ProseMirror> :first-child { margin-top:0 }
+#visual .ProseMirror> :last-child { margin-bottom:0 }
+#visual .ProseMirror strong { font-weight:600; color:var(--ink) }
+#visual .ProseMirror li p { margin:0 }
+#visual .ProseMirror p { min-height:2em }
+#visual .ProseMirror pre { white-space:pre-wrap }
+#visual .writing-link { text-decoration:underline; text-underline-offset:.25em; color:var(--green) }
+#visual :is(.writing-link,.writing-fragment,.writing-formula,.writing-image) { cursor:pointer }
+#visual :is(.writing-link,.writing-fragment,.writing-formula,.writing-image):hover { background:var(--tint) }
+#visual .writing-fragment { overflow:auto; margin:1.1em 0; padding:5px; border-left:2px solid var(--rule) }
+#visual .writing-fragment p { margin:0 }
+#visual .writing-image { display:block; text-align:center; font:14px/2.2 var(--sans); color:var(--muted); margin:16px auto }
+#visual .writing-image img { margin:0 auto; max-height:440px; max-width:100%; object-fit:contain }
+#visual .ProseMirror-selectednode { outline:2px solid var(--green) }
+#fragment-dialog { width:min(550px,94vw); color:var(--ink); border:1px solid var(--rule); background:var(--paper); padding:clamp(16px,4vw,32px); max-height:90dvh; overflow:auto }
+#fragment-dialog::backdrop { background:#11262180 }
+#fragment-type { display:flex; align-items:center; gap:7px }
+#fragment-form .inline-actions { justify-content:flex-end; margin-top:16px; gap:10px }
+#fragment-remove { margin-right:auto }
+#fragment-preview { background:var(--control-bg); margin-top:16px; padding:12px; max-height:25dvh; overflow:auto; overflow-wrap:anywhere }
+#fragment-error { font-size:14px; color:var(--red) }
+@media(max-width:620px){
+  #visual .ProseMirror { font-size:17px }
+  #writing-count { display:none }
+  .writing-sheet .formats { gap:0 }
+  .writing-sheet .formats button { width:clamp(30px,8vw,38px) }
+  .writing-sheet .formats #insert-image { width:2.7em }
+  .writing-head button { font-size:13px }
+}
+@media(max-width:490px){
+  [data-writing=visual] .formats { display:grid; grid-template-columns:repeat(6,1fr) }
+  [data-writing=visual] .formats button,[data-writing=visual] .formats #insert-image { width:100%; height:40px; display:grid; place-items:center }
+  [data-writing=visual] .formats button:nth-of-type(n+7) { border-top:1px solid var(--rule); border-radius:0 }
+}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 export async function verifySea(browser,base) {
   const page=await browser.newPage({viewport:{width:1280,height:850},hasTouch:true,colorScheme:'light'});
   page.setDefaultTimeout(6000);
+  await page.clock.setFixedTime(new Date(2026,3,8,6));
   await page.goto(base);
   if (!await page.locator('[data-sea]').count()) {
     await page.close();
@@ -10,17 +11,20 @@ export async function verifySea(browser,base) {
     return;
   }
   const scene=page.locator('[data-sea]');
-  const canvas=scene.locator('canvas');
+  const canvas=scene.locator('.effects');
   const toggle=scene.locator('.motion');
   const fingerprint=()=>canvas.evaluate(source=>{
     const sample=document.createElement('canvas');
     sample.width=140;sample.height=50;
-    sample.getContext('2d').drawImage(source,0,0,140,50);
+    const ctx=sample.getContext('2d');
+    const backdrop=source.parentNode.querySelector('.landscape');
+    if(!backdrop.hidden)ctx.drawImage(backdrop,0,0,140,50);
+    ctx.drawImage(source,0,0,140,50);
     return sample.toDataURL();
   });
   const checkRay=async(x,y)=>{
     await page.waitForFunction(({x,y})=>{
-      const canvas=document.querySelector('[data-sea] canvas');
+      const canvas=document.querySelector('[data-sea] .effects');
       const ctx=canvas.getContext('2d');
       // Measure the light along the ray to a viewport point, even outside the picture.
       const rect=canvas.getBoundingClientRect();
@@ -39,6 +43,8 @@ export async function verifySea(browser,base) {
     await checkRay(x,y);
   };
   await page.waitForSelector('[data-sea][data-drawn]');
+  assert.equal(await scene.getAttribute('data-season'),'spring');
+  assert.equal(await scene.getAttribute('data-phase'),'dawn');
   const start=await fingerprint();
   await page.waitForTimeout(330);
   assert.notEqual(await fingerprint(),start,'Automatic sea motion');
@@ -82,6 +88,29 @@ export async function verifySea(browser,base) {
   const reduced=await fingerprint();
   await page.waitForTimeout(240);
   assert.equal(await fingerprint(),reduced,'Reduced motion');
+  await scene.locator('.climate').click();
+  const panel=scene.locator('.climate-panel');
+  const samples=new Set();
+  for(const season of ['spring','summer','autumn','winter']){
+    await panel.locator('[data-season-choice="'+season+'"]').click();
+    for(const phase of ['day','dawn','dusk','night']){
+      await panel.locator('[data-phase-choice="'+phase+'"]').click();
+      assert.equal(await scene.getAttribute('data-season'),season);
+      assert.equal(await scene.getAttribute('data-phase'),phase);
+      samples.add(await fingerprint());
+    }
+  }
+  assert.equal(samples.size,16);
+  await page.reload();
+  await page.waitForSelector('[data-season="winter"][data-phase="night"][data-drawn]');
+  await scene.locator('.climate').click();
+  await panel.locator('[data-reset]').click();
+  assert.equal(await scene.getAttribute('data-phase'),'dawn');
+  await page.keyboard.press('Escape');
+  await page.clock.setFixedTime(new Date(2026,8,20,18));
+  await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+  assert.equal(await scene.getAttribute('data-season'),'autumn');
+  assert.equal(await scene.getAttribute('data-phase'),'dusk');
   await page.close();
   const fallback=await browser.newPage({javaScriptEnabled:false});
   await fallback.goto(base);

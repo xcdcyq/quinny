@@ -1,7 +1,7 @@
 // Match the two headland paintings. Leave the rocks and tidal pools exposed.
 type Brush = CanvasRenderingContext2D;
 const { sin, cos, pow, max, min } = Math;
-const water = new Path2D(
+export const water = new Path2D(
   'M-12 310 H315 L285 334 Q321 342 383 340 L368 359 '+
   'Q451 367 527 358 L518 378 Q589 386 670 384 L638 405 591 422 '+
   'Q575 392 532 430 L587 440 573 461 H-12Z'

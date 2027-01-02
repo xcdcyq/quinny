@@ -1,3 +1,4 @@
+import { climate } from './climate';
 import { drawSurf } from './surf';
 import { drawGulls, drawBeacon, lamp, view, type Light } from './sky';
 
@@ -10,10 +11,11 @@ function prefersSweep() {
 }
 
 export function mountSea(root:HTMLElement) {
-  const canvas = root.querySelector('canvas')!;
+  const canvas = root.querySelector<HTMLCanvasElement>('.effects')!;
   const brush = canvas.getContext('2d');
   if (!brush) return;
-  const toggle = root.querySelector('button')!;
+  const toggle = root.querySelector<HTMLButtonElement>('.motion')!;
+  const sky=climate(root,sync);
   const surface = root.closest<HTMLElement>('.front') ?? root.parentElement!;
   const theme = root.closest<HTMLElement>('.mini') ?? document.documentElement;
   const mini = theme!==document.documentElement;
@@ -51,10 +53,11 @@ export function mountSea(root:HTMLElement) {
 
   function paint() {
     if (!brush || !visible || document.hidden) return;
-    const dark=theme.dataset.theme==='dark';
+    const dark=sky.dark;
     brush.setTransform(canvas.width/view.width,0,0,canvas.height/view.height,0,0);
     brush.clearRect(0,0,view.width,view.height);
     drawSurf(brush,elapsed,dark);
+    sky.paint(brush,elapsed);
     drawBeacon(brush,elapsed,beam,dark);
     drawGulls(brush,elapsed,dark);
     if(!root.hasAttribute('data-drawn')) root.setAttribute('data-drawn','');
@@ -84,6 +87,7 @@ export function mountSea(root:HTMLElement) {
       canvas.width=width;
       canvas.height=Math.round(width*view.height/view.width);
     }
+    sky.prepare();
     if(!reduced.matches && pointer) rotate(0);
     paint();
     if(!reduced.matches) {
@@ -107,7 +111,7 @@ export function mountSea(root:HTMLElement) {
     if(root.hidden || sweep || reduced.matches) return;
     const mouse=event.pointerType==='mouse';
     if(!mouse && (!event.isPrimary || event.type!=='pointerdown'
-        || !surface.contains(event.target as Node) || toggle.contains(event.target as Node))) return;
+        || !surface.contains(event.target as Node) || (event.target as Element).closest('button,.climate-panel'))) return;
     pointer={x:event.clientX, y:event.clientY, expiry:mouse ? Infinity : elapsed+2.8};
   }
 

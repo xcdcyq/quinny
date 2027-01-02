@@ -11,7 +11,7 @@ import { asChange, checkUsage, configure, drawGallery, newUpload, rememberArt, s
 import { paperAttachment, compress, featureUpload, previewTheme, renderPictures } from './forms';
 import { documents, loadPrivate, previews, storeDocument, type Shelf, type Document } from './library';
 import { github, localCopy, loadProfile, notePath, localhost, official, repo, settings, isEntry, type Change, type Repository } from './repository';
-import { editorKind, bindInlineImages, inlineChanges, el, input, button, form, text, bindAppearance, fillProfile, profileChanges, rememberUploads, fillEditor, switchKind, renderPreview, serialize, download, type Title } from './forms';
+import { editorKind, bindInlineImages, insertReference, inlineChanges, el, input, button, form, text, bindAppearance, fillProfile, profileChanges, rememberUploads, fillEditor, switchKind, renderPreview, serialize, download, type Title } from './forms';
 
 
 const titles:Title[]=JSON.parse(el('library').dataset.titles!);
@@ -238,6 +238,9 @@ function startEditor(current:Document|null,raw:string,images=new Map<string,stri
   button('note-insert').onclick=()=>{
     const note=candidates.find(n=>n.key===target.value);
     if(!note)return;
+    if(insertReference(note.title,'/'+note.key+'/')){
+      target.value='';button('note-insert').disabled=true;return;
+    }
     const field=el<HTMLTextAreaElement>('body');
     const label=(field.value.slice(field.selectionStart,field.selectionEnd)||note.title).replaceAll('[','［').replaceAll(']','］');
     field.setRangeText('['+label+'](/'+note.key+'/)',field.selectionStart,field.selectionEnd,'end');

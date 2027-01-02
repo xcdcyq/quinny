@@ -9,6 +9,8 @@ import 'katex/dist/katex.min.css';
 import '../../styles/site.css';
 import '../../styles/prose.css';
 import '../../styles/studio.css';
+import 'prosemirror-view/style/prosemirror.css';
+import '../../styles/writing.css';
 import coast from '../../assets/coast.png';
 import headland from '../../assets/headland-day.png';
 import Icon from '../../components/Icon.astro';
@@ -259,27 +261,42 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
                 <label>上传 PDF<input type="file" id="pdf-file" accept="application/pdf,.pdf"/></label>
                 <p class="hint">上传文件优先于地址，最大 10 MB。请只上传可公开的全文。发布后文件会保留在 Git 历史中。正文可留空。</p>
               </fieldset>
-              <div class="tools-line">
-                <label for="body">正文</label>
-                <div class="formats" role="group" aria-label="Markdown 排版">
-                  <button type="button" id="insert-image" title="在光标处插入图片">插图</button>
-                  <input id="inline-images" type="file" multiple accept="image/jpeg,image/png,image/webp" hidden />
-                  <button type="button" data-format="heading" title="小标题" aria-label="小标题">H₂</button>
-                  <button type="button" data-format="strong" title="加粗" aria-label="加粗"><b>B</b></button>
-                  <button type="button" data-format="italic" title="斜体" aria-label="斜体"><i>I</i></button>
-                  <button type="button" data-format="quote" title="引用" aria-label="引用">“ ”</button>
-                  <button type="button" data-format="list" title="列表" aria-label="列表"><Icon name="list" size={16}/></button>
-                  <button type="button" data-format="math" title="数学公式" aria-label="数学公式">∑</button>
-                  <button type="button" data-format="link" title="链接" aria-label="链接"><Icon name="out" size={16}/></button>
+              <div class="writing-head">
+                <span>正文</span>
+                <div role="group" aria-label="写作模式">
+                  <button type="button" data-writing="visual">可视化</button>
+                  <button type="button" data-writing="source">Markdown</button>
+                  <button type="button" data-writing="split">对照预览</button>
                 </div>
+              </div>
+              <div class="writing-sheet">
+                <div class="tools-line">
+                  <div class="formats" role="group" aria-label="正文排版">
+                    <button type="button" data-visual="undo" aria-label="撤销" title="撤销 (Ctrl Z)">↶</button>
+                    <button type="button" data-visual="redo" aria-label="重做" title="重做 (Ctrl Shift Z)">↷</button>
+                    <button type="button" id="insert-image" title="在光标处插入图片">插图</button>
+                    <input id="inline-images" type="file" multiple accept="image/jpeg,image/png,image/webp" hidden />
+                    <button type="button" data-format="heading" title="小标题" aria-label="小标题">H₂</button>
+                    <button type="button" data-format="strong" title="加粗" aria-label="加粗"><b>B</b></button>
+                    <button type="button" data-format="italic" title="斜体" aria-label="斜体"><i>I</i></button>
+                    <button type="button" data-format="quote" title="引用" aria-label="引用">“ ”</button>
+                    <button type="button" data-format="list" title="列表" aria-label="列表"><Icon name="list" size={16}/></button>
+                    <button type="button" data-visual="ordered" aria-label="编号列表" title="编号列表">1.</button>
+                    <button type="button" data-visual="code" aria-label="行内代码" title="行内代码">&lt;/&gt;</button>
+                    <button type="button" data-format="math" title="数学公式" aria-label="数学公式">∑</button>
+                    <button type="button" data-format="link" title="链接" aria-label="链接"><Icon name="out" size={16}/></button>
+                  </div>
+                  <span id="writing-count" class="hint"></span>
+                </div>
+                <div id="visual" hidden></div>
+                <textarea id="body" rows="13" required aria-label="Markdown 正文" placeholder="从第一段开始……"></textarea>
               </div>
               <div id="insert-note" class="attach-line">
                 <label>引用站内文章<select id="note-target"></select></label>
                 <button type="button" id="note-insert" class="link">插入引用</button>
               </div>
-              <textarea id="body" rows="13" required placeholder="从第一段开始……"></textarea>
               <div id="inline-art" class="media-strip" aria-label="管理正文插图" hidden></div>
-              <p class="hint" id="image-hint" role="status">可多选、粘贴或拖入图片，方括号里可改图片说明。图片随正文保存。</p>
+              <p class="hint" id="image-hint" role="status">可多选、粘贴或拖入图片。可视化模式下点图改说明，点公式或表格编辑原文。</p>
               <p class="hint">支持 Markdown 和数学公式。下载文稿仅含 Markdown，备份 ZIP 可保留本地附件与关联。</p>
               <label>永久链接名<input id="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="90" placeholder="例如 tide-at-dawn" title="用小写字母、数字和短横线组成"/></label>
               <div id="metadata">
@@ -328,6 +345,20 @@ const titles=(await Promise.all([getCollection('blog'),getCollection('research')
         </form>
       </div>
     </main>
+    <dialog id="fragment-dialog" aria-labelledby="fragment-title">
+      <form id="fragment-form">
+        <h2 id="fragment-title"></h2>
+        <label id="fragment-label"><span>显示文字</span><input id="fragment-text" /></label>
+        <label id="fragment-url">链接地址<input id="fragment-href" placeholder="https:// 或站内路径" /></label>
+        <label id="fragment-source"><span>公式</span><textarea id="fragment-code" rows="5" spellcheck="false"></textarea></label>
+        <label id="fragment-type"><input id="fragment-display" type="checkbox" />独占一行</label>
+        <div id="fragment-preview" class="prose"></div>
+        <p id="fragment-error" role="alert"></p>
+        <div class="inline-actions"><button id="fragment-remove" type="button" class="link">移除链接</button>
+          <button id="fragment-cancel" type="button" class="secondary">取消</button>
+          <button class="primary" type="submit">确定</button></div>
+      </form>
+    </dialog>
     <dialog id="annual-panel" aria-labelledby="annual-heading">
       <form id="annual-form">
         <h2 id="annual-heading">年度回顾</h2>

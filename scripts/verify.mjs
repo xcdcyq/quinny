@@ -226,7 +226,7 @@ try {
   assert(await page.isVisible('[data-pin="wuyi"]'));
   await page.click('[data-visit-year="2025"]');
   await page.click('[data-pin="tokyo"]');
-  assert((await page.getAttribute('.postcards article:visible a','href')).endsWith('/blog/trip-tokyo1/'));
+  assert(await page.isVisible('.postcards article:visible a[href$="/blog/trip-tokyo1/"]'));
   await page.click('#add-stop');
   await page.click('.map-surface',{position:{x:150,y:160}});
   assert.match(await page.getAttribute('#continue-place','href'),/admin\/#new-place=-?[\d.]+,-?[\d.]+$/);

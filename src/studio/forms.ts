@@ -1,3 +1,4 @@
+import { createWriter } from './visual';
 import { action, cropImage, sortable } from './image-tools';
 import { url, type Profile } from '../site';
 import { asChange, newUpload, preview, showSelection, shelfFor, type Upload } from './artwork';
@@ -269,7 +270,13 @@ export function inlineChanges(raw:string):Change[]{
     path:'public'+path, value:data.split(',')[1], binary:true
   }));
 }
+let writer:ReturnType<typeof createWriter>;
+export function insertReference(title:string,href:string){return writer.note(title,href)}
+function resolveImage(path:string){
+  if(/^\/media\/[\w-]+\.(png|jpe?g|webp)$/i.test(path))return pendingImages.get(path)??savedImages.get(path)??url(path);
+}
 export function bindInlineImages(){
+  writer=createWriter({lexer:source=>marked.lexer(source),image:resolveImage,render:renderBody,insert});
   const picker=input('inline-images');
   const field=el<HTMLTextAreaElement>('body');
   const editor=form('editor');
@@ -289,11 +296,13 @@ export function bindInlineImages(){
       }
       const markdown=[...batch.keys()].map(path=>'![图片说明]('+path+')').join('\n\n');
       for(const [path,data] of batch)pendingImages.set(path,data);
-      field.setRangeText('\n\n'+markdown+'\n\n',position,position,'end');
-      field.dispatchEvent(new Event('input',{bubbles:true}));
-      text('image-hint','已插入 '+files.length+' 张图片。可修改方括号中的说明，保存文章时一起上传。');
+      if(!writer.images([...batch.keys()])){
+        field.setRangeText('\n\n'+markdown+'\n\n',position,position,'end');
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      text('image-hint','已插入 '+files.length+' 张图片。可点图或修改方括号内的说明，保存文章时一起上传。');
     }catch(error){text('image-hint',error instanceof Error?error.message:'插图失败')}
-    finally{editor.inert=false;picker.value='';field.focus()}
+    finally{editor.inert=false;picker.value='';writer.focus()}
   }
   button('insert-image').onclick=()=>picker.click();
   picker.onchange=()=>insert(Array.from(picker.files||[]));
@@ -331,6 +340,7 @@ export function applyDraft(snapshot:ReturnType<typeof captureEditor>){
     input('pdf-file').files=transfer.files;
   }
   renderPictures();
+  writer.reset();
   switchKind();
   renderPreview();
 }
@@ -363,6 +373,7 @@ export function fillEditor(key:string,raw:string,kind='blog',images=new Map<stri
   input('slug').disabled=!!key;
   input('kind').disabled=!!key;
   renderPictures();
+  writer.reset();
   switchKind();
   renderPreview();
 }
@@ -372,7 +383,7 @@ export function switchKind(){
   const paper=value('kind')==='research';
   const fields=el<HTMLFieldSetElement>('paper-info');
   fields.hidden=fields.disabled=!paper;
-  input('body').required=!paper;
+  input('body').required=!paper&&!input('body').hidden;
   const book=value('kind')==='literature';
   el('metadata').hidden=book;
   el('book-info').hidden=!book;
@@ -396,6 +407,7 @@ for(const control of document.querySelectorAll<HTMLButtonElement>('button[data-f
     const field=el<HTMLTextAreaElement>('body');
     const {selectionStart:start,selectionEnd:end}=field;
     const mode=control.dataset.format!;
+    if(writer.handle(mode))return;
     const [left,placeholder,right]=formats[mode];
     const selection=field.value.slice(start,end)||placeholder;
     const newline=['heading','list','quote'].includes(mode)&&start>0&&field.value[start-1]!=='\n';
@@ -520,7 +532,10 @@ export function renderPreview(){
   text('article-meta',[value('day'),value('kind')==='literature'?value('book'):value('category')].filter(Boolean).join('　·　'));
   const body=input('body').value;
   text('count',body.replace(/\s+/gu,'').length+' 字');
-  const target=el('rendered');
+  text('writing-count',el('count').textContent||'');
+  renderBody(el('rendered'),body);
+}
+function renderBody(target:HTMLElement,body:string){
   const fragment=DOMPurify.sanitize(marked.parse(body,{async:false}),{
     ALLOWED_TAGS:['p','strong','b','i','em','hr','br','h1','h2','h3','h4','h5','h6','table','thead','tr','td','th','tbody','ol','ul','li','del','sup','sub','pre','code','blockquote','a','img'],
     ALLOWED_ATTR:['alt','src','href'],RETURN_DOM_FRAGMENT:true,ALLOW_DATA_ATTR:false,
@@ -533,7 +548,8 @@ export function renderPreview(){
   }
   for(const image of fragment.querySelectorAll('img')){
     const path=image.getAttribute('src')||'';
-    if(/^\/media\/[\w-]+\.(png|jpe?g|webp)$/i.test(path))image.src=pendingImages.get(path)??savedImages.get(path)??url(path);
+    const src=resolveImage(path);
+    if(src)image.src=src;
     else image.remove();
   }
   target.replaceChildren(fragment);

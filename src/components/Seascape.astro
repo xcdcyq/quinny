@@ -4,6 +4,7 @@ import summer from '../assets/headland-day.png';
 import evening from '../assets/headland-night.png';
 interface Props { preview?: boolean; archive?: boolean }
 const { preview = false, archive = false } = Astro.props;
+const clockId='lighthouse-'+(preview?'mini':archive?'archive':'home');
 const responsive = {
   widths: [480, 768, 1024, 1440, 1774],
   sizes: preview ? '460px' : archive
@@ -17,15 +18,35 @@ const responsive = {
     <Image class="summer" src={summer} alt="" {...responsive}
       loading={preview ? 'lazy' : 'eager'} fetchpriority={preview ? 'auto' : 'high'}/>
     <Image class="evening" src={evening} alt="" {...responsive} loading="lazy"/>
-    <canvas width="1774" height="887" aria-hidden="true"></canvas>
+    <canvas class="landscape" aria-hidden="true" hidden></canvas>
+    <canvas class="effects" width="1774" height="887" aria-hidden="true"></canvas>
   </div>
-  <button class="motion" type="button" hidden aria-label="切换到自动扫海">
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
-      <path class="follow" d="M3 2 17 9 11 11 9 17Z"/>
-      <path class="sweep" d="M2 12Q10 3 18 12M2 8v4h4m8 0h4V8M3 16q2-2 4 0t4 0t5 0"/>
-    </svg>
-    <span>追随鼠标</span>
-  </button>
+  <div class="sea-controls">
+    <button type="button" class="climate" popovertarget={clockId} hidden title="切换季节和时段">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M2 14h16M5 17h10M3 8l-1-1M10 5V3M17 8l1-1M5.25 14a5 5 0 1 1 9.5 0"/>
+      </svg>
+      <span>四季昼夜</span>
+    </button>
+    <button class="motion" type="button" hidden aria-label="切换到自动扫海">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+        <path class="follow" d="M3 2 17 9 11 11 9 17Z"/>
+        <path class="sweep" d="M2 12Q10 3 18 12M2 8v4h4m8 0h4V8M3 16q2-2 4 0t4 0t5 0"/>
+      </svg>
+      <span>追随鼠标</span>
+    </button>
+  </div>
+  <div id={clockId} class="climate-panel" popover="auto" role="group" aria-label="灯塔风景">
+    <div class="times"><strong>灯塔风景</strong><button type="button" data-reset>跟随当地时间</button></div>
+    <div class="choices" role="group" aria-label="季节">
+      {['自动','春天','夏天','秋天','冬天'].map((title,i)=>
+        <button type="button" data-season-choice={['auto','spring','summer','autumn','winter'][i]}>{title}</button>)}
+    </div>
+    <div class="choices" role="group" aria-label="时段">
+      {['自动','清晨','白昼','黄昏','星夜'].map((title,i)=>
+        <button type="button" data-phase-choice={['auto','dawn','day','dusk','night'][i]}>{title}</button>)}
+    </div>
+  </div>
 </div>
 <script>
   import { mountSea } from '../lib/sea/scene';
@@ -45,19 +66,43 @@ const responsive = {
   :global([data-theme="dark"]) .evening { display:block }
   :global(.mini[data-theme="light"]) .summer { display:block }
   :global(.mini[data-theme="light"]) .evening { display:none }
-  .motion {
+  .sea-controls {
     position:absolute; bottom:8px; right:max(14px, 50% - 994px);
+    display:flex; align-items:center; gap:2px;
+  }
+  .motion,.climate {
+    position:relative;
     display:flex; align-items:center; justify-content:center; gap:6px;
     padding:0 15px; height:42px; color:#fff; font:13px/1 var(--sans); letter-spacing:.04em;
     pointer-events:auto; isolation:isolate;
   }
-  .motion::before {
+  .motion::before,.climate::before {
     content:""; position:absolute; inset:5px 2px; border-radius:18px; z-index:-1;
     background:#0b28368c; border:1px solid #fff9;
   }
-  .motion:hover::before,.motion:focus-visible::before { background:#0e3444e6 }
+  .climate-panel {
+    position:fixed; inset:auto; margin:0; padding:17px 17px 12px; width:min(322px,calc(100vw - 20px));
+    pointer-events:auto; background:var(--paper); color:var(--ink); border:1px solid var(--rule);
+    box-shadow:0 6px 22px #0d21231a; font:14px/1.65 var(--sans);
+    border-radius:5px;
+  }
+  .times { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px }
+  .times strong { font:600 17px var(--serif); letter-spacing:.08em }
+  .times button { font:13px/2 var(--sans); color:var(--green); text-decoration:underline; text-underline-offset:4px }
+  .choices { display:grid; grid-template-columns:repeat(5,1fr); gap:3px; padding:5px 0; border-top:1px solid var(--rule) }
+  .choices button { min-height:36px; border-radius:3px }
+  .choices button:hover { background:var(--tint) }
+  .choices button[aria-pressed=true] { background:var(--green); color:var(--paper) }
+  .motion:hover::before,.motion:focus-visible::before,.climate:hover::before,.climate:focus-visible::before { background:#0e3444e6 }
   [data-mode="follow"] .sweep,[data-mode="sweep"] .follow,.motion[hidden] { display:none }
-  .compact .motion span { display:none }
+  .compact .motion span,.compact .climate span { display:none }
+  .compact .sea-controls { bottom:2px; right:2px }
+  .compact .motion,.compact .climate { width:36px; height:38px; padding:0 }
+  @media(max-width:820px){
+    .motion span { display:none }
+    .motion { padding:0 12px }
+    .climate { padding:0 12px }
+  }
   @media (min-width:1613px) {
     .seascape { --start:calc(50% - 98px); --veil:calc(50% - 22px); --clear:calc(50% + 195px) }
   }
@@ -75,7 +120,7 @@ const responsive = {
   }
   @media (max-width:650px) {
     .seascape { top:auto; height:50cqw; mask-image:linear-gradient(transparent,#000 15%) }
-    .motion { bottom:4px; right:6px }
+    .sea-controls { bottom:4px; right:6px }
   }
   /* Keep the entire coastline in the archive masthead, including the surf. */
   .framed {
@@ -89,5 +134,5 @@ const responsive = {
     --start:38%; --veil:50%; --clear:68%; inset:0; height:auto;
     mask-image:linear-gradient(90deg,transparent var(--start),#0002 var(--veil),#000 var(--clear));
   }
-  .compact .motion { width:34px; height:34px; bottom:2px; right:2px }
+
 </style>
